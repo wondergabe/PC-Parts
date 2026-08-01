@@ -4,7 +4,7 @@ An AI-native PC part picker and compatibility engine.
 
 Describe what you want — *"Tarkov at 1440p high, under $1500, quiet"* — and get a real, purchasable, fully-validated build back, then refine it in a live builder that explains every tradeoff as you make it.
 
-**Status:** planning. No implementation code yet.
+**Status:** planning. No implementation code yet. Next step is [P0, a two-week data-feasibility gate](docs/plans/00-data-feasibility-gate.md) that measures whether the premise holds before anything gets built.
 
 ---
 
@@ -17,7 +17,10 @@ Existing part pickers validate what you already chose; they don't help you choos
 | Document | What it covers |
 |---|---|
 | [`docs/PRD.md`](docs/PRD.md) | Full product requirements — 24 sections, MVP definition, architecture, risk register, full compatibility rule catalog |
-| [`docs/plans/00-index.md`](docs/plans/00-index.md) | Decomposition into 11 implementation plans, dependency graph, sequencing |
+| [`AGENTS.md`](AGENTS.md) | **Binding engineering contract** — test commands, TDD, architectural invariants, conventions, verification |
+| [`docs/interfaces.md`](docs/interfaces.md) | Which plan and task owns each exported symbol |
+| [`docs/plans/index.md`](docs/plans/index.md) | Decomposition into 12 implementation plans, dependency graph, sequencing |
+| [`docs/plans/00-data-feasibility-gate.md`](docs/plans/00-data-feasibility-gate.md) | **P0 — start here.** Two-week measurement gate that can return STOP |
 | [`docs/plans/01-foundations.md`](docs/plans/01-foundations.md) | P1 — monorepo and the spec-schema single source of truth |
 | [`docs/plans/02-compatibility-engine.md`](docs/plans/02-compatibility-engine.md) | P2 — the compatibility engine (Tasks 1–6 written) |
 

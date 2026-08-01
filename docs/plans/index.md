@@ -6,7 +6,13 @@
 
 ---
 
-## Why this is 11 plans, not 1
+> **Revised 2026-08-01 after adversarial review.** Three corrections you should read before anything else:
+>
+> 1. **A data-feasibility gate now comes first.** [P0](00-data-feasibility-gate.md) measures whether the product premise holds before any of P1–P11 is worth building. It can return STOP.
+> 2. **The original schedule was arithmetically false.** The plan estimates below total 90–119 developer-days ≈ 18–24 weeks, not the 13–14 previously stated. The old "Track A / Track B" table implied parallel capacity that does not exist for one developer.
+> 3. **P3's verification estimate contradicted the PRD.** 10–20 min × 2,000 parts is 333–667 hours — 42–83 workdays, not 15–20. P0 Task 5 measures the real rate; the schedule below uses the corrected arithmetic.
+
+## Why this is 12 plans, not 1
 
 The PRD describes 11 subsystems with genuinely different shapes — a pure functional rules engine, a data pipeline, a constraint solver, a design system, and several UI surfaces. Each has its own test strategy and its own definition of "done." A single plan would be unreviewable and would force a strict serial build order that the dependency graph doesn't actually require.
 
@@ -17,6 +23,9 @@ The PRD describes 11 subsystems with genuinely different shapes — a pure funct
 ## Dependency graph
 
 ```
+P0 Data Feasibility Gate  ◄── GO / DESCOPE / STOP. Nothing below starts until this clears.
+ │
+ ▼
 P1 Foundations & Spec Schema
  ├─────────────┬──────────────┬──────────────┐
  ▼             ▼              ▼              ▼
@@ -51,6 +60,16 @@ P9 AI Layer ───┤
 ---
 
 ## The plans
+
+### P0 — Data Feasibility Gate
+**File:** [`00-data-feasibility-gate.md`](00-data-feasibility-gate.md) ✅ *written*
+**Delivers:** a decision, not a feature. Measures offer coverage, match precision, verification rate, and source availability against four thresholds committed to in advance, then declares GO, DESCOPE, or STOP.
+**Why first:** the PRD assumes live offer coverage is attainable, that ~2,000 parts can be verified in reasonable time, and that part matching can be made reliable. None is proven and all three are load-bearing. Two weeks of measurement is the cheapest possible way to find out — and a STOP here costs two weeks instead of six months.
+**Note:** all code in this plan is throwaway spike code and is deleted at the end. AGENTS.md §2 (TDD) does not apply to it.
+**Exit:** decision memo committed with an unhedged verdict and raw data attached.
+**Estimate:** 2 weeks, hard-capped
+
+---
 
 ### P1 — Foundations & Spec Schema System
 **File:** `01-foundations.md` ✅ *written*
@@ -156,6 +175,21 @@ P9 AI Layer ───┤
 
 ---
 
+## Known gaps in this decomposition
+
+Surfaced by adversarial review; each needs an owner before the plan it belongs to starts.
+
+| Gap | Where it belongs |
+|---|---|
+| **Multi-retailer cart export** — the North Star metric is "builds exported to cart" and the revenue model depends entirely on it, yet no plan delivers it | New task in P10, or its own plan |
+| **P3 bundles four unrelated jobs** — catalog identity, spec ingestion, review operations, and database/security — inside one 15–20 day estimate | Split P3 into four plans once P0 sizes the work |
+| **P4 bundles three unrelated vendor integrations** plus queueing, matching, and cache coherence | Each adapter needs its own feasibility gate; P0 Task 2 starts this |
+| **Instrumentation is deferred to P11**, so the solver and funnel would launch with no baseline | Move per-flow analytics into each plan that ships a flow |
+| **P5's clearance visualizer needs real geometry**, so it is not as independent as claimed | Sequence after P2 settles the field set |
+| **Uncovered entirely:** merchant contracting, image-license tracking, raw-source archiving, match-audit tooling, backup/restore drills, feed schema-change detection, tax and shipping treatment, and the acquisition strategy for the 5,000 weekly visitors in PRD §4.3 | Assign before launch planning |
+
+---
+
 ## Critical path
 
 **P3 is the binding constraint, and it is not an engineering constraint.**
@@ -170,22 +204,29 @@ Roughly 15–20 days of that plan is human spec verification — reading manufac
 
 ---
 
-## Sequencing recommendation
+## Sequencing
 
-| Weeks | Track A (you) | Track B (parallel) |
+There is one developer. There are no parallel tracks. The only work that genuinely overlaps is **waiting** — affiliate approvals and spec-document acquisition have lead time you can start early and then leave running.
+
+| Weeks | Work | Notes |
 |---|---|---|
-| 1 | P1 Foundations & Schema | P3 source acquisition, review-queue design |
-| 2–3 | P2 Compatibility Engine | P3 extraction + verification begins |
-| 3–4 | P5 Design System | P3 verification continues |
-| 4–6 | P4 Price Ingestion | P3 verification continues |
-| 6–7 | P6 Catalog UI | P3 verification completes |
-| 7–9 | P7 Builder UI | — |
-| 9–10 | P8 Solver | — |
-| 10–12 | P9 AI Layer | — |
-| 12–13 | P10 Accounts & Build Pages | — |
-| 13–14 | P11 Launch Hardening | — |
+| 1–2 | **P0 Data Feasibility Gate** | Source applications go out on day one — they have the longest lead time and are outside your control |
+| — | **Decision point** | GO / DESCOPE / STOP. Everything below is conditional on this |
+| 3–4 | P1 Foundations & Spec Schema | Schema shaped by what P0 learned about sourceable fields |
+| 5–7 | P2 Compatibility Engine | Includes the layout-feasibility pass; fixture-driven, needs no catalog |
+| 8–9 | P5 Design System | |
+| 10–13 | P3 Database & Catalog Seeding | **Longest single plan.** Duration set by P0's measured verification rate, not by an estimate |
+| 14–16 | P4 Price Ingestion | Adapters shaped by which sources P0 actually secured |
+| 17–18 | P6 Catalog UI | |
+| 19–21 | P7 Builder UI | |
+| 22–23 | P8 Solver | Branch-and-bound or CSP, not beam search |
+| 24–26 | P9 AI Layer | |
+| 27–28 | P10 Accounts & Build Pages | |
+| 29–30 | P11 Launch Hardening | |
 
-**Total: 13–14 weeks**, consistent with the PRD §20 estimate of 9–13 weeks for Phase 1 plus 2–3 for Phase 0.
+**Total: roughly 30 weeks at 4 productive hours per day**, and that assumes no DESCOPE. The earlier 13–14 week figure was wrong: it double-counted a second developer who does not exist and used a verification estimate that contradicted the PRD's own per-part number.
+
+**If P0 returns DESCOPE** — 300–500 parts in one build segment — P3 drops to roughly 2 weeks and the total lands near 20. That is the realistic path, and it is a better product sooner: a small verified catalog beats a large unverified one, because PRD §11.4 forbids blocking verdicts on unverified data anyway.
 
 ---
 

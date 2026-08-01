@@ -21,7 +21,7 @@ If `AGENTS.md` and a plan document disagree, `AGENTS.md` wins and the plan has a
 | Path | Contents |
 |---|---|
 | [`docs/PRD.md`](docs/PRD.md) | Product requirements |
-| [`docs/plans/00-index.md`](docs/plans/00-index.md) | Plan decomposition, dependency graph, sequencing |
+| [`docs/plans/index.md`](docs/plans/index.md) | Plan decomposition, dependency graph, sequencing |
 | [`docs/plans/NN-*.md`](docs/plans/) | Implementation plans, numbered in dependency order |
 | [`docs/interfaces.md`](docs/interfaces.md) | Which plan and task owns each exported symbol |
 
