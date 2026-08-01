@@ -1223,7 +1223,8 @@ git commit -m "feat(engine): add system power estimation model"
 
 **Interfaces:**
 - Consumes: `Rule`, `Build`, fixtures
-- Produces: `PLATFORM_RULES: Rule[]` — 7 rules: `SOCKET_CPU_MB`, `COOLER_SOCKET_SUPPORT`, `MEM_TYPE_MATCH`, `MEM_SLOT_COUNT`, `MEM_CAPACITY_MAX`, `MEM_CHANNEL_CONFIG`, `GRAPHICS_PRESENT`
+- Produces: `PLATFORM_RULES: Rule[]` — 6 rules: `SOCKET_CPU_MB`, `COOLER_SOCKET_SUPPORT`, `MEM_TYPE_MATCH`, `MEM_SLOT_COUNT`, `MEM_CAPACITY_MAX`, `GRAPHICS_PRESENT`
+- **Do not implement `MEM_CHANNEL_CONFIG`.** It was deleted in revision 2 (A5) because it is wrong — three DIMMs on a dual-channel CPU work fine. The performance note lives in Task 9 as `MEM_ASYMMETRIC_POPULATION` (INFO).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1605,7 +1606,9 @@ git commit -m "feat(engine): add platform compatibility rules"
 
 **Interfaces:**
 - Consumes: `Rule`, `Build`, fixtures
-- Produces: `CLEARANCE_RULES: Rule[]` — 11 BLOCKER (`FORM_FACTOR_MB_CASE`, `MB_DIMENSIONS_CASE`, `CLEARANCE_GPU_LENGTH`, `CLEARANCE_GPU_SLOTS`, `CASE_EXPANSION_SLOTS`, `CLEARANCE_COOLER_HEIGHT`, `RADIATOR_MOUNT_SUPPORT`, `RADIATOR_THICKNESS`, `CLEARANCE_PSU_LENGTH`, `PSU_FORM_FACTOR`, `MEM_MODULE_HEIGHT`) and 1 WARNING (`GPU_LENGTH_WITH_FANS`)
+- Produces: `CLEARANCE_RULES: Rule[]` — 9 BLOCKER (`FORM_FACTOR_MB_CASE`, `MB_DIMENSIONS_CASE`, `CLEARANCE_GPU_LENGTH`, `CLEARANCE_GPU_SLOTS`, `CLEARANCE_COOLER_HEIGHT`, `RADIATOR_MOUNT_SUPPORT`, `RADIATOR_THICKNESS`, `CLEARANCE_PSU_LENGTH`, `PSU_FORM_FACTOR`) and 2 WARNING (`GPU_LENGTH_WITH_FANS`, `MEM_MODULE_HEIGHT`)
+- **Do not implement `CASE_EXPANSION_SLOTS`.** Deleted in revision 2 (A9) — with the GPU as the only expansion card in the MVP catalogue it duplicated `CLEARANCE_GPU_SLOTS`, producing two findings for one fault.
+- `MEM_MODULE_HEIGHT` is a **WARNING**, not a BLOCKER (A8).
 
 This is the task that justifies the product. PRD §2.1 identifies physical clearance as the failure class existing tools miss, and these twelve rules are the concrete answer. **Every measurement rule needs an exact-fit boundary test** — a 170mm cooler in a 170mm case must pass and 171mm must fail. Off-by-one here produces false blockers, which PRD §6 principle 2 treats as worse than missed warnings.
 
