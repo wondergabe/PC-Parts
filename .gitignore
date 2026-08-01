@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnp.*
+.yarn/
+
+# Builds
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Environment — never commit credentials, API keys, or affiliate tokens
+.env
+.env.*
+!.env.example
+
+# Local tooling state (contains tokens, PIDs, and server logs)
+.superpowers/
+.claude/settings.local.json
+
+# Test and coverage output
+coverage/
+.vitest/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
