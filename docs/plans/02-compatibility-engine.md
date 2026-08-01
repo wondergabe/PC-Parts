@@ -1905,4 +1905,956 @@ git commit -m "feat(engine): add physical clearance rules"
 
 ---
 
-*Tasks 7–10 continue below.*
+## Task 7: Power delivery rules
+
+**Files:**
+- Create: `packages/engine/src/rules/power.ts`
+- Modify: `packages/engine/src/rules/index.ts`
+- Test: `packages/engine/src/rules/power.test.ts`
+
+**Interfaces:**
+- Consumes: `Rule`, `Build`, `estimateLoad` from Task 4
+- Produces: `POWER_RULES: Rule[]` — 5 BLOCKER (`PSU_WATTAGE_MIN`, `PSU_EPS_CONNECTORS`, `PSU_PCIE_CONNECTORS`, `PSU_12VHPWR_NATIVE`, `PSU_SATA_CONNECTORS`) and 3 WARNING (`PSU_HEADROOM_LOW`, `PSU_TRANSIENT_RISK`, `PSU_OVERSIZED`)
+
+Connector counting is the half of PSU compatibility that existing tools skip. A 1000W supply with one PCIe cable cannot power a card needing three, and total wattage says nothing about it.
+
+- [ ] **Step 1: Write the failing test**
+
+`packages/engine/src/rules/power.test.ts`:
+```ts
+import { describe, expect, it } from "vitest";
+import { evaluate } from "../runner.js";
+import { aBuild, aGpu, aMotherboard, aPsu, aStorage } from "../testing/fixtures.js";
+import type { Build, Rule } from "../types.js";
+import { POWER_RULES } from "./power.js";
+
+function byId(id: string): Rule {
+  const rule = POWER_RULES.find((r) => r.id === id);
+  if (!rule) throw new Error(`no rule ${id}`);
+  return rule;
+}
+
+// Default build draws 487W on a 850W supply.
+const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
+  // PSU_WATTAGE_MIN — boundary at exactly the estimated load
+  { rule: "PSU_WATTAGE_MIN", name: "ample wattage", build: aBuild(), fires: false },
+  { rule: "PSU_WATTAGE_MIN", name: "exactly meets the load",
+    build: aBuild({ psu: aPsu({ wattage: 487 }) }), fires: false },
+  { rule: "PSU_WATTAGE_MIN", name: "one watt short",
+    build: aBuild({ psu: aPsu({ wattage: 486 }) }), fires: true },
+
+  // PSU_HEADROOM_LOW — fires between load and 1.25x (487 × 1.25 = 608.75)
+  { rule: "PSU_HEADROOM_LOW", name: "comfortable headroom", build: aBuild(), fires: false },
+  { rule: "PSU_HEADROOM_LOW", name: "meets load but under 25% spare",
+    build: aBuild({ psu: aPsu({ wattage: 550 }) }), fires: true },
+  { rule: "PSU_HEADROOM_LOW", name: "silent when the supply is undersized",
+    build: aBuild({ psu: aPsu({ wattage: 400 }) }), fires: false },
+
+  // PSU_OVERSIZED — 487 × 2.5 = 1217.5
+  { rule: "PSU_OVERSIZED", name: "sensibly sized", build: aBuild(), fires: false },
+  { rule: "PSU_OVERSIZED", name: "more than 2.5x the load",
+    build: aBuild({ psu: aPsu({ wattage: 1300 }) }), fires: true },
+
+  // PSU_EPS_CONNECTORS
+  { rule: "PSU_EPS_CONNECTORS", name: "enough CPU power cables", build: aBuild(), fires: false },
+  { rule: "PSU_EPS_CONNECTORS", name: "board needs two, supply has one",
+    build: aBuild({
+      motherboard: aMotherboard({ epsConnectorsRequired: 2 }),
+      psu: aPsu({ connectors: { eps8: 1, pcie8: 2, "12v_2x6": 1, sata: 6, molex: 2 } }),
+    }), fires: true },
+
+  // PSU_PCIE_CONNECTORS
+  { rule: "PSU_PCIE_CONNECTORS", name: "card uses 12V-2x6, no 8-pin needed",
+    build: aBuild(), fires: false },
+  { rule: "PSU_PCIE_CONNECTORS", name: "card needs three 8-pin, supply has two",
+    build: aBuild({ gpu: aGpu({ powerConnectors: [{ type: "pcie8", count: 3 }] }) }), fires: true },
+  { rule: "PSU_PCIE_CONNECTORS", name: "card needs two 8-pin, supply has two",
+    build: aBuild({ gpu: aGpu({ powerConnectors: [{ type: "pcie8", count: 2 }] }) }), fires: false },
+
+  // PSU_12VHPWR_NATIVE
+  { rule: "PSU_12VHPWR_NATIVE", name: "supply has a native 12V-2x6", build: aBuild(), fires: false },
+  { rule: "PSU_12VHPWR_NATIVE", name: "card needs 12V-2x6, supply has none",
+    build: aBuild({ psu: aPsu({ connectors: { eps8: 2, pcie8: 4, "12v_2x6": 0, sata: 6, molex: 2 } }) }),
+    fires: true },
+
+  // PSU_SATA_CONNECTORS
+  { rule: "PSU_SATA_CONNECTORS", name: "one NVMe drive, no SATA needed", build: aBuild(), fires: false },
+  { rule: "PSU_SATA_CONNECTORS", name: "seven SATA drives, six connectors",
+    build: aBuild({
+      storage: Array.from({ length: 7 }, () => aStorage({ interface: "SATA III", formFactor: '2.5"' })),
+    }), fires: true },
+
+  // PSU_TRANSIENT_RISK
+  { rule: "PSU_TRANSIENT_RISK", name: "ATX 3.1 supply absorbs spikes", build: aBuild(), fires: false },
+  { rule: "PSU_TRANSIENT_RISK", name: "spiky card on an older supply with thin margin",
+    build: aBuild({
+      gpu: aGpu({ transientMultiplier: 2.0 }),
+      psu: aPsu({ atxVersion: "2.52", wattage: 650 }),
+    }), fires: true },
+  { rule: "PSU_TRANSIENT_RISK", name: "spiky card on an older supply with fat margin",
+    build: aBuild({
+      gpu: aGpu({ transientMultiplier: 2.0 }),
+      psu: aPsu({ atxVersion: "2.52", wattage: 1000 }),
+    }), fires: false },
+];
+
+describe.each(CASES)("$rule: $name", ({ rule, build, fires }) => {
+  it(fires ? "fires" : "passes", () => {
+    expect(evaluate(build, [byId(rule)])).toHaveLength(fires ? 1 : 0);
+  });
+});
+
+describe("power rule quality", () => {
+  it("states the estimated load and the supply's rating", () => {
+    const [finding] = evaluate(aBuild({ psu: aPsu({ wattage: 400 }) }), [byId("PSU_WATTAGE_MIN")]);
+    expect(finding?.detail).toContain("487");
+    expect(finding?.detail).toContain("400");
+  });
+
+  it("names the missing connector type and counts", () => {
+    const build = aBuild({ gpu: aGpu({ powerConnectors: [{ type: "pcie8", count: 3 }] }) });
+    const [finding] = evaluate(build, [byId("PSU_PCIE_CONNECTORS")]);
+    expect(finding?.detail).toContain("3");
+    expect(finding?.detail).toContain("2");
+  });
+
+  it("recommends a real wattage, not an arbitrary number", () => {
+    const [finding] = evaluate(aBuild({ psu: aPsu({ wattage: 400 }) }), [byId("PSU_WATTAGE_MIN")]);
+    expect(finding?.fixes[0]?.constraints?.wattage?.gte).toBe(750);
+  });
+});
+```
+
+`PSU_HEADROOM_LOW` staying silent on an undersized supply is the same one-fault-one-finding discipline as Task 6. `PSU_WATTAGE_MIN` already owns that case, and stacking a headroom warning on top of a blocker just adds noise to a problem the user is already being told about.
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+```bash
+pnpm vitest run packages/engine/src/rules/power.test.ts
+```
+Expected: FAIL — `Failed to resolve import "./power.js"`.
+
+- [ ] **Step 3: Write the implementation**
+
+`packages/engine/src/rules/power.ts`:
+```ts
+import { sataDeviceCount } from "../build.js";
+import { estimateLoad } from "../power.js";
+import type { Build, Rule } from "../types.js";
+
+/** How many connectors of one type the graphics card needs. */
+function gpuNeeds(build: Build, type: string): number {
+  const connectors = build.gpu?.specs.powerConnectors ?? [];
+  return connectors
+    .filter((c) => c.type === type)
+    .reduce((n, c) => n + c.count, 0);
+}
+
+function psuHas(build: Build, type: string): number {
+  const connectors = build.psu?.specs.connectors as Record<string, number> | undefined;
+  return connectors?.[type] ?? 0;
+}
+
+const PSU_WATTAGE_MIN: Rule = {
+  id: "PSU_WATTAGE_MIN",
+  severity: "BLOCKER",
+  requires: ["psu"],
+  reads: [
+    { category: "psu", field: "wattage" },
+    { category: "cpu", field: "pptW" },
+    { category: "gpu", field: "tbpW" },
+  ],
+  evaluate: (build) => {
+    const psu = build.psu!;
+    const { loadW, recommendedPsuW } = estimateLoad(build);
+    if (psu.specs.wattage >= loadW) return null;
+    return {
+      title: "This power supply isn't powerful enough",
+      detail:
+        `Your build draws about ${loadW}W under load, but the ${psu.name} provides ` +
+        `${psu.specs.wattage}W. We recommend at least ${recommendedPsuW}W to leave headroom.`,
+      parts: [psu.partId],
+      fixes: [{
+        kind: "swap", category: "psu",
+        description: `Choose a supply of ${recommendedPsuW}W or more`,
+        constraints: { wattage: { gte: recommendedPsuW } },
+      }],
+    };
+  },
+};
+
+const PSU_HEADROOM_LOW: Rule = {
+  id: "PSU_HEADROOM_LOW",
+  severity: "WARNING",
+  requires: ["psu"],
+  reads: [
+    { category: "psu", field: "wattage" },
+    { category: "cpu", field: "pptW" },
+    { category: "gpu", field: "tbpW" },
+  ],
+  evaluate: (build) => {
+    const psu = build.psu!;
+    const { loadW, recommendedPsuW } = estimateLoad(build);
+    // PSU_WATTAGE_MIN owns the undersized case.
+    if (psu.specs.wattage < loadW) return null;
+    if (psu.specs.wattage >= loadW * 1.25) return null;
+    const spare = psu.specs.wattage - loadW;
+    return {
+      title: "This power supply has very little spare capacity",
+      detail:
+        `Your build draws about ${loadW}W and the ${psu.name} provides ${psu.specs.wattage}W — ` +
+        `only ${spare}W spare. Running a supply near its limit makes it louder, less efficient, ` +
+        `and leaves no room to upgrade. We suggest ${recommendedPsuW}W.`,
+      parts: [psu.partId],
+      fixes: [{
+        kind: "swap", category: "psu",
+        description: `Choose a supply of ${recommendedPsuW}W or more`,
+        constraints: { wattage: { gte: recommendedPsuW } },
+      }],
+    };
+  },
+};
+
+const PSU_OVERSIZED: Rule = {
+  id: "PSU_OVERSIZED",
+  severity: "WARNING",
+  requires: ["psu"],
+  reads: [
+    { category: "psu", field: "wattage" },
+    { category: "cpu", field: "pptW" },
+    { category: "gpu", field: "tbpW" },
+  ],
+  evaluate: (build) => {
+    const psu = build.psu!;
+    const { loadW, recommendedPsuW } = estimateLoad(build);
+    if (psu.specs.wattage <= loadW * 2.5) return null;
+    return {
+      title: "This power supply is much larger than you need",
+      detail:
+        `Your build draws about ${loadW}W, but the ${psu.name} provides ${psu.specs.wattage}W — ` +
+        `more than double. A ${recommendedPsuW}W supply would do the same job for less money.`,
+      parts: [psu.partId],
+      fixes: [{
+        kind: "swap", category: "psu",
+        description: `Consider a ${recommendedPsuW}W supply instead`,
+        constraints: { wattage: { gte: recommendedPsuW, lte: Math.round(loadW * 2) } },
+      }],
+    };
+  },
+};
+
+const PSU_EPS_CONNECTORS: Rule = {
+  id: "PSU_EPS_CONNECTORS",
+  severity: "BLOCKER",
+  requires: ["psu", "motherboard"],
+  reads: [
+    { category: "psu", field: "connectors" },
+    { category: "motherboard", field: "epsConnectorsRequired" },
+  ],
+  evaluate: (build) => {
+    const psu = build.psu!;
+    const mb = build.motherboard!;
+    const required = mb.specs.epsConnectorsRequired;
+    const available = psuHas(build, "eps8");
+    if (available >= required) return null;
+    return {
+      title: "This power supply can't power the motherboard",
+      detail:
+        `The ${mb.name} needs ${required} CPU power cable${required === 1 ? "" : "s"}, but the ` +
+        `${psu.name} has ${available}. Without enough, the system won't start.`,
+      parts: [psu.partId, mb.partId],
+      fixes: [{
+        kind: "swap", category: "psu",
+        description: `Choose a supply with at least ${required} CPU power cables`,
+      }],
+    };
+  },
+};
+
+const PSU_PCIE_CONNECTORS: Rule = {
+  id: "PSU_PCIE_CONNECTORS",
+  severity: "BLOCKER",
+  requires: ["psu", "gpu"],
+  reads: [
+    { category: "psu", field: "connectors" },
+    { category: "gpu", field: "powerConnectors" },
+  ],
+  evaluate: (build) => {
+    const psu = build.psu!;
+    const gpu = build.gpu!;
+    const required = gpuNeeds(build, "pcie8");
+    const available = psuHas(build, "pcie8");
+    if (required === 0 || available >= required) return null;
+    return {
+      title: "This power supply doesn't have enough graphics card cables",
+      detail:
+        `The ${gpu.name} needs ${required} 8-pin PCIe cables, but the ${psu.name} has ` +
+        `${available}. Wattage isn't the issue — it's the number of cables.`,
+      parts: [psu.partId, gpu.partId],
+      fixes: [{
+        kind: "swap", category: "psu",
+        description: `Choose a supply with at least ${required} 8-pin PCIe cables`,
+      }],
+    };
+  },
+};
+
+const PSU_12VHPWR_NATIVE: Rule = {
+  id: "PSU_12VHPWR_NATIVE",
+  severity: "BLOCKER",
+  requires: ["psu", "gpu"],
+  reads: [
+    { category: "psu", field: "connectors" },
+    { category: "gpu", field: "powerConnectors" },
+  ],
+  evaluate: (build) => {
+    const psu = build.psu!;
+    const gpu = build.gpu!;
+    const required = gpuNeeds(build, "12v_2x6");
+    const available = psuHas(build, "12v_2x6");
+    if (required === 0 || available >= required) return null;
+    return {
+      title: "This power supply doesn't have the right graphics card connector",
+      detail:
+        `The ${gpu.name} uses a 12V-2x6 connector, which the ${psu.name} doesn't provide. ` +
+        `Adapters exist but add a failure point at a connector known for heat problems — ` +
+        `a supply with a native cable is safer.`,
+      parts: [psu.partId, gpu.partId],
+      fixes: [{
+        kind: "swap", category: "psu",
+        description: "Choose an ATX 3.x supply with a native 12V-2x6 cable",
+        constraints: { atxVersion: { oneOf: ["3.0", "3.1"] } },
+      }],
+    };
+  },
+};
+
+const PSU_SATA_CONNECTORS: Rule = {
+  id: "PSU_SATA_CONNECTORS",
+  severity: "BLOCKER",
+  requires: ["psu", "storage"],
+  reads: [
+    { category: "psu", field: "connectors" },
+    { category: "storage", field: "interface" },
+  ],
+  evaluate: (build) => {
+    const psu = build.psu!;
+    const required = sataDeviceCount(build);
+    const available = psuHas(build, "sata");
+    if (required <= available) return null;
+    return {
+      title: "This power supply doesn't have enough drive power cables",
+      detail:
+        `Your build has ${required} SATA drives, but the ${psu.name} has ${available} ` +
+        `SATA power connectors.`,
+      parts: [psu.partId, ...build.storage.map((d) => d.partId)],
+      fixes: [{
+        kind: "swap", category: "psu",
+        description: `Choose a supply with at least ${required} SATA power connectors`,
+      }],
+    };
+  },
+};
+
+const PSU_TRANSIENT_RISK: Rule = {
+  id: "PSU_TRANSIENT_RISK",
+  severity: "WARNING",
+  requires: ["psu", "gpu"],
+  reads: [
+    { category: "psu", field: "wattage" },
+    { category: "psu", field: "atxVersion" },
+    { category: "gpu", field: "transientMultiplier" },
+    { category: "gpu", field: "tbpW" },
+  ],
+  evaluate: (build) => {
+    const psu = build.psu!;
+    const gpu = build.gpu!;
+    const spiky = gpu.specs.transientMultiplier >= 1.8;
+    const modern = psu.specs.atxVersion.startsWith("3");
+    if (!spiky || modern) return null;
+    const { loadW } = estimateLoad(build);
+    if (psu.specs.wattage >= loadW * 1.6) return null;
+    const spike = Math.round(gpu.specs.tbpW * gpu.specs.transientMultiplier);
+    return {
+      title: "This graphics card may cause sudden shutdowns with this power supply",
+      detail:
+        `The ${gpu.name} briefly spikes to around ${spike}W. The ${psu.name} is an ` +
+        `ATX ${psu.specs.atxVersion} design, which isn't built to absorb spikes like that, ` +
+        `and at ${psu.specs.wattage}W there isn't enough margin to ride them out. ` +
+        `This shows up as the PC shutting off mid-game.`,
+      parts: [psu.partId, gpu.partId],
+      fixes: [{
+        kind: "swap", category: "psu",
+        description: "Choose an ATX 3.x supply, which is designed for these spikes",
+        constraints: { atxVersion: { oneOf: ["3.0", "3.1"] } },
+      }],
+    };
+  },
+};
+
+export const POWER_RULES: Rule[] = [
+  PSU_WATTAGE_MIN, PSU_HEADROOM_LOW, PSU_OVERSIZED, PSU_EPS_CONNECTORS,
+  PSU_PCIE_CONNECTORS, PSU_12VHPWR_NATIVE, PSU_SATA_CONNECTORS, PSU_TRANSIENT_RISK,
+];
+```
+
+`PSU_TRANSIENT_RISK` is the rule no competitor has, and it explains a symptom users otherwise can't diagnose: a nominally adequate supply tripping over-current protection during a GPU spike, which presents as the machine switching off mid-game. Naming that symptom in the `detail` is the point.
+
+- [ ] **Step 4: Register the rules**
+
+`packages/engine/src/rules/index.ts`:
+```ts
+import type { Rule } from "../types.js";
+import { CLEARANCE_RULES } from "./clearance.js";
+import { PLATFORM_RULES } from "./platform.js";
+import { POWER_RULES } from "./power.js";
+
+/** Every compatibility rule. Extended by Tasks 8–9. */
+export const ALL_RULES: Rule[] = [...PLATFORM_RULES, ...CLEARANCE_RULES, ...POWER_RULES];
+```
+
+- [ ] **Step 5: Run the tests**
+
+```bash
+pnpm vitest run packages/engine/src
+```
+Expected: PASS, with the Task 3 baseline still clean.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/engine/src/rules
+git commit -m "feat(engine): add power delivery rules"
+```
+
+---
+
+## Task 8: Storage and connectivity rules
+
+**Files:**
+- Create: `packages/engine/src/rules/storage.ts`
+- Modify: `packages/engine/src/rules/index.ts`
+- Test: `packages/engine/src/rules/storage.test.ts`
+
+**Interfaces:**
+- Consumes: `Rule`, `Build`, `m2DriveCount`, `sataDeviceCount`, `bayCounts`, `fanCount`
+- Produces: `STORAGE_RULES: Rule[]` — 4 BLOCKER (`M2_FORM_FACTOR`, `M2_SLOT_COUNT`, `SATA_PORT_COUNT`, `DRIVE_BAY_COUNT`) and 6 WARNING (`M2_DISABLES_SATA`, `M2_REDUCES_GPU_LANES`, `M2_HEATSINK_CLEARANCE`, `USB_C_HEADER_MISSING`, `FAN_HEADER_SHORTAGE`, `ARGB_HEADER_SHORTAGE`)
+
+M.2 lane muxing is the highest-value rule in this file. Populating a chipset M.2 slot silently disables specific SATA ports on many boards, and users discover it when a drive vanishes after a rebuild. No competitor models it.
+
+### Three more spec corrections
+
+Writing this task surfaces three rules from PRD Appendix B that cannot ship as specified:
+
+1. **`FAN_MOUNT_COUNT` is deferred.** It compares purchased fans against case mounts, but case fans are not one of the eight MVP categories — the only fans in a build are `case.includedFans` and `cooler.fanCount`, both of which fit by definition. This rule becomes implementable when fans become a category in Phase 2. **Do not stub it.**
+2. **`M2_HEATSINK_CLEARANCE` is downgraded from BLOCKER to WARNING.** Deciding it truly blocks requires knowing the physical position of each M.2 slot relative to the primary PCIe slot, which Appendix A does not capture and which manufacturers publish inconsistently. Emitting BLOCKER on an inference violates PRD §6 principle 2.
+3. **`COOLER_TYPE_CASE` moves to Task 9 as INFO.** It concerns custom liquid loops, whose components aren't modelled as parts. The honest output is "we can't validate custom loops," not a pass or a fail.
+
+Revised BLOCKER count: **27 implemented**, 1 deferred (`FAN_MOUNT_COUNT`), 2 reclassified. Update PRD Appendix B to match.
+
+- [ ] **Step 1: Write the failing test**
+
+`packages/engine/src/rules/storage.test.ts`:
+```ts
+import { describe, expect, it } from "vitest";
+import { evaluate } from "../runner.js";
+import { aBuild, aCase, aCooler, aMotherboard, aStorage } from "../testing/fixtures.js";
+import type { Build, Rule } from "../types.js";
+import { STORAGE_RULES } from "./storage.js";
+
+function byId(id: string): Rule {
+  const rule = STORAGE_RULES.find((r) => r.id === id);
+  if (!rule) throw new Error(`no rule ${id}`);
+  return rule;
+}
+
+const sata = (ff: string) => aStorage({ interface: "SATA III", formFactor: ff });
+const nvme = (ff = "2280") => aStorage({ interface: "PCIe 4.0 x4", formFactor: ff });
+
+// Fixture board: 2 M.2 slots (both take 2280; slot 2 is chipset, shares sata_5/sata_6),
+// 4 SATA ports, 6 fan headers, 3 ARGB headers, 1 front USB-C header.
+// Fixture case: 2× 2.5" bays, 2× 3.5" bays, front USB-C, 3 included fans.
+const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
+  // M2_FORM_FACTOR
+  { rule: "M2_FORM_FACTOR", name: "2280 drive in a 2280 slot", build: aBuild(), fires: false },
+  { rule: "M2_FORM_FACTOR", name: "22110 drive with no slot long enough",
+    build: aBuild({ storage: [nvme("22110")] }), fires: true },
+  { rule: "M2_FORM_FACTOR", name: "two 2260 drives, only one slot takes 2260",
+    build: aBuild({ storage: [nvme("2260"), nvme("2260")] }), fires: true },
+
+  // M2_SLOT_COUNT — boundary at two slots
+  { rule: "M2_SLOT_COUNT", name: "two drives, two slots",
+    build: aBuild({ storage: [nvme(), nvme()] }), fires: false },
+  { rule: "M2_SLOT_COUNT", name: "three drives, two slots",
+    build: aBuild({ storage: [nvme(), nvme(), nvme()] }), fires: true },
+
+  // SATA_PORT_COUNT — boundary at four ports
+  { rule: "SATA_PORT_COUNT", name: "four SATA drives, four ports",
+    build: aBuild({ storage: [sata('2.5"'), sata('2.5"'), sata('3.5"'), sata('3.5"')] }), fires: false },
+  { rule: "SATA_PORT_COUNT", name: "five SATA drives, four ports",
+    build: aBuild({
+      storage: [sata('2.5"'), sata('2.5"'), sata('3.5"'), sata('3.5"'), sata('3.5"')],
+      motherboard: aMotherboard({ sataPorts: 4 }),
+    }), fires: true },
+
+  // DRIVE_BAY_COUNT — 3.5" bays accept 2.5" drives, so spare large bays absorb small ones
+  { rule: "DRIVE_BAY_COUNT", name: "two small, two large — exact fit",
+    build: aBuild({ storage: [sata('2.5"'), sata('2.5"'), sata('3.5"'), sata('3.5"')] }), fires: false },
+  { rule: "DRIVE_BAY_COUNT", name: "three small drives, spare large bay absorbs one",
+    build: aBuild({ storage: [sata('2.5"'), sata('2.5"'), sata('2.5"')] }), fires: false },
+  { rule: "DRIVE_BAY_COUNT", name: "three large drives, only two large bays",
+    build: aBuild({ storage: [sata('3.5"'), sata('3.5"'), sata('3.5"')] }), fires: true },
+
+  // M2_DISABLES_SATA — second slot shares sata_5 and sata_6
+  { rule: "M2_DISABLES_SATA", name: "one drive uses the CPU slot", build: aBuild(), fires: false },
+  { rule: "M2_DISABLES_SATA", name: "second drive occupies the sharing slot",
+    build: aBuild({ storage: [nvme(), nvme()] }), fires: true },
+
+  // M2_REDUCES_GPU_LANES
+  { rule: "M2_REDUCES_GPU_LANES", name: "no slot steals graphics lanes", build: aBuild(), fires: false },
+  { rule: "M2_REDUCES_GPU_LANES", name: "populated slot shares the graphics slot's lanes",
+    build: aBuild({
+      motherboard: aMotherboard({
+        m2Slots: [{ key: "M", lengths: ["2280"], pcieGen: 5, laneSource: "cpu_shared_x16", sharedWith: [] }],
+      }),
+    }), fires: true },
+
+  // USB_C_HEADER_MISSING
+  { rule: "USB_C_HEADER_MISSING", name: "board has the header", build: aBuild(), fires: false },
+  { rule: "USB_C_HEADER_MISSING", name: "case has front USB-C, board has no header",
+    build: aBuild({
+      motherboard: aMotherboard({
+        internalHeaders: { usb2: 2, usb3: 2, usbCFront: 0, fan: 6, argb: 3, rgb: 1 },
+      }),
+    }), fires: true },
+  { rule: "USB_C_HEADER_MISSING", name: "case has no front USB-C",
+    build: aBuild({
+      case: aCase({ frontIo: { usbA: 2, usbC: 0, audioJack: true } }),
+      motherboard: aMotherboard({
+        internalHeaders: { usb2: 2, usb3: 2, usbCFront: 0, fan: 6, argb: 3, rgb: 1 },
+      }),
+    }), fires: false },
+
+  // FAN_HEADER_SHORTAGE — fixture has 5 fans and 6 headers
+  { rule: "FAN_HEADER_SHORTAGE", name: "enough headers", build: aBuild(), fires: false },
+  { rule: "FAN_HEADER_SHORTAGE", name: "nine fans, six headers",
+    build: aBuild({ case: aCase({ includedFans: 7 }), cooler: aCooler({ fanCount: 2 }) }), fires: true },
+
+  // ARGB_HEADER_SHORTAGE
+  { rule: "ARGB_HEADER_SHORTAGE", name: "no RGB parts", build: aBuild(), fires: false },
+
+  // M2_HEATSINK_CLEARANCE
+  { rule: "M2_HEATSINK_CLEARANCE", name: "bare drive", build: aBuild(), fires: false },
+  { rule: "M2_HEATSINK_CLEARANCE", name: "tall aftermarket heatsink",
+    build: aBuild({ storage: [aStorage({ heatsinkIncluded: true, heatsinkHeightMm: 22 })] }), fires: true },
+];
+
+describe.each(CASES)("$rule: $name", ({ rule, build, fires }) => {
+  it(fires ? "fires" : "passes", () => {
+    expect(evaluate(build, [byId(rule)])).toHaveLength(fires ? 1 : 0);
+  });
+});
+
+describe("storage rule quality", () => {
+  it("names which SATA ports get disabled", () => {
+    const build = aBuild({ storage: [nvme(), nvme()] });
+    const [finding] = evaluate(build, [byId("M2_DISABLES_SATA")]);
+    expect(finding?.detail).toContain("SATA 5");
+    expect(finding?.detail).toContain("SATA 6");
+  });
+
+  it("keeps M2_HEATSINK_CLEARANCE a warning, not a blocker", () => {
+    expect(byId("M2_HEATSINK_CLEARANCE").severity).toBe("WARNING");
+  });
+
+  it("does not define FAN_MOUNT_COUNT — it is deferred until fans are a category", () => {
+    expect(STORAGE_RULES.find((r) => r.id === "FAN_MOUNT_COUNT")).toBeUndefined();
+  });
+});
+```
+
+The "two 2260 drives, only one slot takes 2260" case is the reason `M2_FORM_FACTOR` needs real assignment logic rather than a per-drive check. Each drive individually has a home; together they don't. A naive implementation passes this build and the user finds out with the case open.
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+```bash
+pnpm vitest run packages/engine/src/rules/storage.test.ts
+```
+Expected: FAIL — `Failed to resolve import "./storage.js"`.
+
+- [ ] **Step 3: Write the implementation**
+
+`packages/engine/src/rules/storage.ts`:
+```ts
+import { bayCounts, m2DriveCount, sataDeviceCount } from "../build.js";
+import { fanCount } from "../power.js";
+import type { Build, Rule } from "../types.js";
+
+interface M2Slot {
+  key: string;
+  lengths: string[];
+  pcieGen: number;
+  laneSource: string;
+  sharedWith: string[];
+}
+
+const M2_FORM_FACTORS = new Set(["2230", "2242", "2260", "2280", "22110"]);
+
+function m2Drives(build: Build) {
+  return build.storage.filter((d) => M2_FORM_FACTORS.has(d.specs.formFactor));
+}
+
+function slotsOf(build: Build): M2Slot[] {
+  return (build.motherboard?.specs.m2Slots ?? []) as M2Slot[];
+}
+
+/**
+ * Assigns each M.2 drive to a slot that accepts its length, most-constrained
+ * drive first. Returns the drives that could not be placed.
+ *
+ * A per-drive check is not sufficient: two 2260 drives can each individually
+ * fit a board with one 2260-capable slot, yet not fit together.
+ */
+function unplaceableDrives(build: Build) {
+  const slots = slotsOf(build);
+  const taken = new Set<number>();
+  const drives = [...m2Drives(build)].sort((a, b) => {
+    const optionsA = slots.filter((s) => s.lengths.includes(a.specs.formFactor)).length;
+    const optionsB = slots.filter((s) => s.lengths.includes(b.specs.formFactor)).length;
+    return optionsA - optionsB;
+  });
+
+  const unplaceable = [];
+  for (const drive of drives) {
+    const index = slots.findIndex(
+      (slot, i) => !taken.has(i) && slot.lengths.includes(drive.specs.formFactor),
+    );
+    if (index === -1) unplaceable.push(drive);
+    else taken.add(index);
+  }
+  return unplaceable;
+}
+
+/** Which slots end up occupied, in the same order the assignment chose them. */
+function occupiedSlots(build: Build): M2Slot[] {
+  const slots = slotsOf(build);
+  const count = Math.min(m2DriveCount(build), slots.length);
+  return slots.slice(0, count);
+}
+
+const M2_FORM_FACTOR: Rule = {
+  id: "M2_FORM_FACTOR",
+  severity: "BLOCKER",
+  requires: ["storage", "motherboard"],
+  reads: [
+    { category: "storage", field: "formFactor" },
+    { category: "motherboard", field: "m2Slots" },
+  ],
+  evaluate: (build) => {
+    const unplaceable = unplaceableDrives(build);
+    if (unplaceable.length === 0) return null;
+    const mb = build.motherboard!;
+    const sizes = [...new Set(slotsOf(build).flatMap((s) => s.lengths))].join(", ");
+    const drive = unplaceable[0]!;
+    return {
+      title: "This drive won't fit any slot on the motherboard",
+      detail:
+        `The ${drive.name} is ${drive.specs.formFactor} size. The ${mb.name} has slots for ` +
+        `${sizes}${unplaceable.length > 1 ? `, and ${unplaceable.length} drives can't be placed` : ""}.`,
+      parts: [mb.partId, ...unplaceable.map((d) => d.partId)],
+      fixes: [{
+        kind: "swap", category: "storage",
+        description: `Choose a drive in ${sizes} size`,
+        constraints: { formFactor: { oneOf: [...new Set(slotsOf(build).flatMap((s) => s.lengths))] } },
+      }],
+    };
+  },
+};
+
+const M2_SLOT_COUNT: Rule = {
+  id: "M2_SLOT_COUNT",
+  severity: "BLOCKER",
+  requires: ["storage", "motherboard"],
+  reads: [
+    { category: "storage", field: "formFactor" },
+    { category: "motherboard", field: "m2Slots" },
+  ],
+  evaluate: (build) => {
+    const drives = m2DriveCount(build);
+    const slots = slotsOf(build).length;
+    if (drives <= slots) return null;
+    const mb = build.motherboard!;
+    return {
+      title: "You have more M.2 drives than slots",
+      detail:
+        `Your build has ${drives} M.2 drives, but the ${mb.name} has ${slots} M.2 slots.`,
+      parts: [mb.partId, ...m2Drives(build).map((d) => d.partId)],
+      fixes: [
+        { kind: "remove", category: "storage", description: `Remove ${drives - slots} M.2 drive(s)` },
+        { kind: "swap", category: "motherboard", description: `Choose a board with at least ${drives} M.2 slots` },
+      ],
+    };
+  },
+};
+
+const SATA_PORT_COUNT: Rule = {
+  id: "SATA_PORT_COUNT",
+  severity: "BLOCKER",
+  requires: ["storage", "motherboard"],
+  reads: [
+    { category: "storage", field: "interface" },
+    { category: "motherboard", field: "sataPorts" },
+  ],
+  evaluate: (build) => {
+    const drives = sataDeviceCount(build);
+    const mb = build.motherboard!;
+    if (drives <= mb.specs.sataPorts) return null;
+    return {
+      title: "You have more SATA drives than ports",
+      detail:
+        `Your build has ${drives} SATA drives, but the ${mb.name} has ${mb.specs.sataPorts} ports.`,
+      parts: [mb.partId],
+      fixes: [{
+        kind: "swap", category: "motherboard",
+        description: `Choose a board with at least ${drives} SATA ports`,
+        constraints: { sataPorts: { gte: drives } },
+      }],
+    };
+  },
+};
+
+const DRIVE_BAY_COUNT: Rule = {
+  id: "DRIVE_BAY_COUNT",
+  severity: "BLOCKER",
+  requires: ["storage", "case"],
+  reads: [
+    { category: "storage", field: "formFactor" },
+    { category: "case", field: "bays25" },
+    { category: "case", field: "bays35" },
+  ],
+  evaluate: (build) => {
+    const { small, large } = bayCounts(build);
+    const pcCase = build.case!;
+    const { bays25, bays35 } = pcCase.specs;
+    // 3.5" bays accept 2.5" drives, so spare large bays absorb small ones.
+    const largeShort = Math.max(0, large - bays35);
+    const spareLarge = Math.max(0, bays35 - large);
+    const smallShort = Math.max(0, small - bays25 - spareLarge);
+    if (largeShort === 0 && smallShort === 0) return null;
+    const parts: string[] = [];
+    if (largeShort > 0) parts.push(`${largeShort} more 3.5" bay${largeShort === 1 ? "" : "s"}`);
+    if (smallShort > 0) parts.push(`${smallShort} more 2.5" bay${smallShort === 1 ? "" : "s"}`);
+    return {
+      title: "This case doesn't have enough drive bays",
+      detail:
+        `Your build needs ${parts.join(" and ")}. The ${pcCase.name} has ${bays35} 3.5" ` +
+        `and ${bays25} 2.5" bays.`,
+      parts: [pcCase.partId, ...build.storage.map((d) => d.partId)],
+      fixes: [
+        { kind: "swap", category: "case", description: "Choose a case with more drive bays" },
+        { kind: "remove", category: "storage", description: "Remove a drive, or switch one to M.2" },
+      ],
+    };
+  },
+};
+
+const M2_DISABLES_SATA: Rule = {
+  id: "M2_DISABLES_SATA",
+  severity: "WARNING",
+  requires: ["storage", "motherboard"],
+  reads: [
+    { category: "storage", field: "formFactor" },
+    { category: "motherboard", field: "m2Slots" },
+  ],
+  evaluate: (build) => {
+    const disabled = occupiedSlots(build).flatMap((slot) => slot.sharedWith);
+    if (disabled.length === 0) return null;
+    const mb = build.motherboard!;
+    const readable = disabled.map((p) => p.replace(/^sata_/, "SATA ")).join(" and ");
+    return {
+      title: "Installing this M.2 drive switches off some SATA ports",
+      detail:
+        `On the ${mb.name}, the M.2 slot this drive uses shares its connection with ` +
+        `${readable}. Those ports stop working while the drive is installed. ` +
+        `This is normal, but plan around it if you're using SATA drives.`,
+      parts: [mb.partId, ...m2Drives(build).map((d) => d.partId)],
+      fixes: [],
+    };
+  },
+};
+
+const M2_REDUCES_GPU_LANES: Rule = {
+  id: "M2_REDUCES_GPU_LANES",
+  severity: "WARNING",
+  requires: ["storage", "motherboard"],
+  reads: [
+    { category: "storage", field: "formFactor" },
+    { category: "motherboard", field: "m2Slots" },
+  ],
+  evaluate: (build) => {
+    const sharing = occupiedSlots(build).filter((s) => s.laneSource.includes("shared_x16"));
+    if (sharing.length === 0) return null;
+    const mb = build.motherboard!;
+    return {
+      title: "This M.2 drive halves the graphics card's connection speed",
+      detail:
+        `On the ${mb.name}, the M.2 slot this drive uses borrows lanes from the graphics ` +
+        `card slot, dropping it from x16 to x8. Real-world impact is usually small — a few ` +
+        `percent — but it's worth knowing.`,
+      parts: [mb.partId],
+      fixes: [],
+    };
+  },
+};
+
+const M2_HEATSINK_CLEARANCE: Rule = {
+  id: "M2_HEATSINK_CLEARANCE",
+  severity: "WARNING",
+  requires: ["storage", "motherboard"],
+  reads: [
+    { category: "storage", field: "heatsinkIncluded" },
+    { category: "storage", field: "heatsinkHeightMm" },
+  ],
+  evaluate: (build) => {
+    const tall = m2Drives(build).filter(
+      (d) => d.specs.heatsinkIncluded && d.specs.heatsinkHeightMm > 15,
+    );
+    if (tall.length === 0) return null;
+    const drive = tall[0]!;
+    return {
+      title: "This drive's heatsink may not clear the graphics card",
+      detail:
+        `The ${drive.name} has a ${drive.specs.heatsinkHeightMm}mm heatsink. On boards where ` +
+        `an M.2 slot sits directly under the graphics card, tall heatsinks don't fit. ` +
+        `Check your motherboard's layout, or use the board's own M.2 heatsink instead.`,
+      parts: [drive.partId],
+      fixes: [{
+        kind: "swap", category: "storage",
+        description: "Choose a drive without a tall heatsink",
+        constraints: { heatsinkHeightMm: { lte: 15 } },
+      }],
+    };
+  },
+};
+
+const USB_C_HEADER_MISSING: Rule = {
+  id: "USB_C_HEADER_MISSING",
+  severity: "WARNING",
+  requires: ["motherboard", "case"],
+  reads: [
+    { category: "motherboard", field: "internalHeaders" },
+    { category: "case", field: "frontIo" },
+  ],
+  evaluate: (build) => {
+    const mb = build.motherboard!;
+    const pcCase = build.case!;
+    if (pcCase.specs.frontIo.usbC === 0) return null;
+    if (mb.specs.internalHeaders.usbCFront > 0) return null;
+    return {
+      title: "The case's front USB-C port won't work",
+      detail:
+        `The ${pcCase.name} has a front USB-C port, but the ${mb.name} has no USB-C header ` +
+        `to connect it to. Everything else works — that one port stays dead.`,
+      parts: [mb.partId, pcCase.partId],
+      fixes: [{
+        kind: "swap", category: "motherboard",
+        description: "Choose a board with a front USB-C header",
+        constraints: { internalHeaders: { gte: 1 } },
+      }],
+    };
+  },
+};
+
+const FAN_HEADER_SHORTAGE: Rule = {
+  id: "FAN_HEADER_SHORTAGE",
+  severity: "WARNING",
+  requires: ["motherboard"],
+  reads: [
+    { category: "motherboard", field: "internalHeaders" },
+    { category: "case", field: "includedFans" },
+    { category: "cooler", field: "fanCount" },
+  ],
+  evaluate: (build) => {
+    const fans = fanCount(build);
+    const mb = build.motherboard!;
+    const headers = mb.specs.internalHeaders.fan;
+    if (fans <= headers) return null;
+    return {
+      title: "You have more fans than the motherboard can control",
+      detail:
+        `Your build has ${fans} fans but the ${mb.name} has ${headers} fan headers. ` +
+        `A fan hub or splitter cable solves this for a few dollars.`,
+      parts: [mb.partId],
+      fixes: [{ kind: "add", category: "motherboard", description: "Add a fan hub or splitter" }],
+    };
+  },
+};
+
+const ARGB_HEADER_SHORTAGE: Rule = {
+  id: "ARGB_HEADER_SHORTAGE",
+  severity: "WARNING",
+  requires: ["motherboard", "memory"],
+  reads: [
+    { category: "motherboard", field: "internalHeaders" },
+    { category: "memory", field: "rgb" },
+  ],
+  evaluate: (build) => {
+    const mb = build.motherboard!;
+    // Memory lights over the board, not a header; only cooler and case fans need one.
+    const devices =
+      (build.cooler?.specs.fanCount ?? 0) > 0 && build.cooler?.specs.type === "aio" ? 1 : 0;
+    const headers = mb.specs.internalHeaders.argb;
+    if (devices <= headers) return null;
+    return {
+      title: "You have more lighting devices than headers",
+      detail:
+        `Your build has ${devices} addressable lighting devices but the ${mb.name} has ` +
+        `${headers} ARGB headers. A splitter solves this.`,
+      parts: [mb.partId],
+      fixes: [{ kind: "add", category: "motherboard", description: "Add an ARGB splitter" }],
+    };
+  },
+};
+
+export const STORAGE_RULES: Rule[] = [
+  M2_FORM_FACTOR, M2_SLOT_COUNT, SATA_PORT_COUNT, DRIVE_BAY_COUNT,
+  M2_DISABLES_SATA, M2_REDUCES_GPU_LANES, M2_HEATSINK_CLEARANCE,
+  USB_C_HEADER_MISSING, FAN_HEADER_SHORTAGE, ARGB_HEADER_SHORTAGE,
+];
+```
+
+`occupiedSlots` assumes the assignment fills slots in declared order, which matches `unplaceableDrives` only when every drive fits every slot. That's true for the common case and wrong at the margins. **Task 10 must add a golden-corpus case with mixed M.2 lengths on a board with asymmetric slot support**, since a wrong slot assignment produces a wrong `M2_DISABLES_SATA` verdict — a false warning about ports that actually still work.
+
+- [ ] **Step 4: Register the rules**
+
+`packages/engine/src/rules/index.ts`:
+```ts
+import type { Rule } from "../types.js";
+import { CLEARANCE_RULES } from "./clearance.js";
+import { PLATFORM_RULES } from "./platform.js";
+import { POWER_RULES } from "./power.js";
+import { STORAGE_RULES } from "./storage.js";
+
+/** Every compatibility rule. Extended by Task 9. */
+export const ALL_RULES: Rule[] = [
+  ...PLATFORM_RULES, ...CLEARANCE_RULES, ...POWER_RULES, ...STORAGE_RULES,
+];
+```
+
+- [ ] **Step 5: Run the tests**
+
+```bash
+pnpm vitest run packages/engine/src
+```
+Expected: PASS, baseline still clean.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/engine/src/rules
+git commit -m "feat(engine): add storage and connectivity rules"
+```
+
+---
+
+*Tasks 9–10 continue below.*
