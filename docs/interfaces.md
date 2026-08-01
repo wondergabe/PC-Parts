@@ -1,0 +1,101 @@
+# Interface Ownership Registry
+
+**Every exported symbol has exactly one owning plan and task.** Only the owner defines or changes it; every other plan imports.
+
+Update this file **in the same commit** that adds or changes an exported symbol. See [`AGENTS.md`](../AGENTS.md) §6.
+
+Status: `planned` = specified but not yet built · `built` = implemented and tested.
+
+---
+
+## `@anvil/schema` — owned by P1
+
+| Symbol | Signature | Task | Status | Consumed by |
+|---|---|---|---|---|
+| `toSnakeCase` | `(name: string) => string` | P1.2 | planned | P1.6 |
+| `FieldMeta`, `NumericMeta` | interfaces | P1.3 | planned | all category defs |
+| `IntField`, `FloatField`, `TextField`, `BoolField`, `EnumField<V>`, `JsonField<T>` | interfaces | P1.3 | planned | P2 |
+| `AnyField` | union of the above | P1.3 | planned | P1.4, P1.6, P1.7 |
+| `Confidence` | `"VERIFIED" \| "EXTRACTED" \| "INFERRED"` | P1.3 | planned | P2, P3 |
+| `int`, `float`, `text`, `bool`, `enumOf`, `json` | field builders, `<const O>` generics | P1.3 | planned | all category defs |
+| `CategoryDef<F>` | `{ id, label, tableName, fields }` | P1.4 | planned | P1.5–P1.7, P3 |
+| `defineCategory` | `<const F>(def: CategoryDef<F>) => CategoryDef<F>` | P1.4 | planned | all category defs |
+| `FieldType<F>` | field → value type | P1.4 | planned | P1.4 |
+| `InferSpec<C>` | category → row type | P1.4 | planned | **P2**, P3, P6, P8 |
+| `blockerFields` | `(category: CategoryDef) => string[]` | P1.4 | planned | P2, P3 deploy gate |
+| `toZod` | `(category) => z.ZodObject` | P1.5 | planned | P3, P4 |
+| `toDrizzleTable` | `(category) => PgTable` | P1.6 | planned | P1.9 |
+| `Facet` | range \| select \| toggle union | P1.7 | planned | **P6** |
+| `toFacets` | `(category) => Facet[]` | P1.7 | planned | P6 |
+| `cpu`, `gpu`, `motherboard`, `memory`, `storage`, `psu`, `pcCase`, `cooler` | `CategoryDef` instances | P1.8 | planned | P2, P3, P6, P8 |
+| `Cpu`, `Gpu`, `Motherboard`, `Memory`, `Storage`, `Psu`, `PcCase`, `Cooler` | row types | P1.8 | planned | **P2** |
+| `SOCKETS`, `FORM_FACTORS`, `PSU_FORM_FACTORS`, … | `as const` value arrays | P1.8 | planned | P2 predicates, P3 extraction prompts |
+| `CATEGORIES` | `Record<string, CategoryDef>` | P1.8 | planned | P2, P3, P6 |
+| `CategoryId` | `keyof typeof CATEGORIES` | P1.8 | planned | P2 |
+
+> `pcCase` is exported under that name because `case` is a reserved word. Its `id` is `"case"`.
+
+## `@anvil/db` — owned by P3 (schema assembly in P1)
+
+| Symbol | Signature | Task | Status | Consumed by |
+|---|---|---|---|---|
+| `SPEC_TABLES` | `Record<CategoryId, PgTable>` | P1.9 | planned | P3, P4 |
+
+## `@anvil/engine` — owned by P2
+
+| Symbol | Signature | Task | Status | Consumed by |
+|---|---|---|---|---|
+| `Severity` | `"BLOCKER" \| "WARNING" \| "INFO" \| "OPTIMIZATION"` | P2.1 | planned | P6, P7, P8 |
+| `PartOf<S>` | `{ partId, name, specs: S, confidence }` | P2.1 | planned | P7, P8 |
+| `Build` | slot record; `memory`/`storage` are arrays | P2.1 | planned | **P7, P8, P9** |
+| `Fix` | `{ kind, category, description, constraints? }` | P2.1 | planned | P7 one-click fixes |
+| `FieldRef` | `{ category, field }` | P2.1 | planned | P2 rules |
+| `Finding` | `{ ruleId, severity, title, detail, parts, fixes, downgradedFrom? }` | P2.1 | planned | **P7, P8, P9** |
+| `Rule`, `RuleResult` | declarative rule contract | P2.1 | planned | P2 rule files |
+| `hasRequired` | `(build, CategoryId[]) => boolean` | P2.2 | planned | P2.3 |
+| `confidenceOf` | `(build, FieldRef) => Confidence` | P2.2 | planned | P2.3 |
+| `m2DriveCount`, `sataDeviceCount`, `bayCounts` | `(build) => number` / counts | P2.2 | planned | P2.8 |
+| `aCpu`…`aCooler`, `aBuild`, `unverify` | fixture factories | P2.2 | planned | **P7, P8 tests** |
+| `evaluate` | `(build, rules?) => Finding[]` | P2.3 | planned | **P7, P8, P9** |
+| `ALL_RULES` | `Rule[]` | P2.3 | planned | P2.3 default arg |
+| `PowerEstimate` | `{ loadW, recommendedPsuW, breakdown }` | P2.4 | planned | **P7 wattage meter** |
+| `estimateLoad` | `(build) => PowerEstimate` | P2.4 | planned | P2.7, P7, P8 |
+| `fanCount` | `(build) => number` | P2.4 | planned | P2.8 |
+| `STANDARD_WATTAGES` | `readonly number[]` | P2.4 | planned | P8 |
+| `PLATFORM_RULES`, `CLEARANCE_RULES`, `POWER_RULES`, `STORAGE_RULES`, `ADVISORY_RULES` | `Rule[]` | P2.5–2.9 | planned | P2.3 |
+
+## `@anvil/solver` — owned by P8
+
+| Symbol | Signature | Task | Status | Consumed by |
+|---|---|---|---|---|
+| `BuildIntent` | structured intent contract (PRD §13.2) | P8 | planned | **P9** |
+| `solve` | `(intent, catalog) => SolverResult` | P8 | planned | P9 |
+| `SolverResult` | `{ build } \| { infeasible, bindingConstraint }` | P8 | planned | P9 |
+| `BUDGET_PROFILES` | versioned allocation profiles | P8 | planned | P8 tests |
+
+> The three OPTIMIZATION rules moved out of P2 — `BUDGET_MISALLOCATION`, `BETTER_VALUE_AVAILABLE`, `CPU_GPU_IMBALANCE` — are owned here, because they need prices and budget profiles the pure engine cannot have.
+
+## `@anvil/sources` — owned by P4
+
+| Symbol | Signature | Task | Status | Consumed by |
+|---|---|---|---|---|
+| `PriceSource` | `{ id, type, fetchOffers, health }` | P4 | planned | `apps/worker` |
+| `RawOffer`, `SourceHealth`, `PartRef` | ingestion types | P4 | planned | `apps/worker` |
+
+## `@anvil/ui` — owned by P5
+
+| Symbol | Signature | Task | Status | Consumed by |
+|---|---|---|---|---|
+| design tokens, primitives, motion utilities | — | P5 | planned | P6, P7, P9 |
+| `SeverityBadge` | icon + colour + text label, never colour alone | P5 | planned | P7 |
+| `ClearanceDiagram` | 2D SVG to-scale clearance visual | P5 | planned | P7 |
+| `WattageMeter` | consumes `PowerEstimate` | P5 | planned | P7 |
+
+---
+
+## Change protocol
+
+1. Check this registry **before** defining any exported symbol.
+2. If another plan owns it, import it — never redefine.
+3. To change an owned interface: raise it as a change to the owning plan, update this registry and the owning plan's `Interfaces` block in the same commit, then update consumers.
+4. A near-duplicate symbol in two packages is a defect, not a style choice. Cross-plan type drift is the primary integration risk when work is split across agents.
