@@ -8,7 +8,7 @@
 
 **Tech Stack:** pnpm workspaces · TypeScript 5.7 (strict) · Vitest · Zod 3 · Drizzle ORM + drizzle-kit · Biome · GitHub Actions
 
-**Source spec:** [`docs/PRD.md`](../../PRD.md) §11.1–11.4, Appendix A
+**Source spec:** [`docs/PRD.md`](../PRD.md) §11.1–11.4, Appendix A
 
 ---
 

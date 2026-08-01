@@ -17,13 +17,18 @@ Existing part pickers validate what you already chose; they don't help you choos
 | Document | What it covers |
 |---|---|
 | [`docs/PRD.md`](docs/PRD.md) | Full product requirements — 24 sections, MVP definition, architecture, risk register, full compatibility rule catalog |
-| [`docs/superpowers/plans/00-plan-index.md`](docs/superpowers/plans/00-plan-index.md) | Decomposition into 11 implementation plans, dependency graph, sequencing |
-| [`docs/superpowers/plans/2026-08-01-01-foundations-and-spec-schema.md`](docs/superpowers/plans/2026-08-01-01-foundations-and-spec-schema.md) | P1 — monorepo and the spec-schema single source of truth |
-| [`docs/superpowers/plans/2026-08-01-02-compatibility-engine.md`](docs/superpowers/plans/2026-08-01-02-compatibility-engine.md) | P2 — the compatibility engine (Tasks 1–6 written) |
+| [`docs/plans/00-index.md`](docs/plans/00-index.md) | Decomposition into 11 implementation plans, dependency graph, sequencing |
+| [`docs/plans/01-foundations.md`](docs/plans/01-foundations.md) | P1 — monorepo and the spec-schema single source of truth |
+| [`docs/plans/02-compatibility-engine.md`](docs/plans/02-compatibility-engine.md) | P2 — the compatibility engine (Tasks 1–6 written) |
 
-## Planned architecture
+## Repository layout
+
+Everything lives in one of three places. Keep it that way — no loose files at the root, no nested repos, no tool-specific directories in version control.
 
 ```
+docs/
+  PRD.md      Product requirements
+  plans/      Implementation plans, numbered in dependency order
 apps/
   web/        Next.js 15 · App Router · Vercel
   worker/     Ingestion, scheduling, price sources · Railway
@@ -35,6 +40,8 @@ packages/
   ui/         Design system
   db/         Drizzle schema and migrations
 ```
+
+Root holds only `README.md`, `.gitignore`, `.gitattributes`, and workspace config (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts`) once P1 lands.
 
 ## Two decisions that shape everything
 

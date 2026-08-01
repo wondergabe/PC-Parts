@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript 5.7 (strict) · Vitest · fast-check (dev-only) · **zero runtime dependencies**
 
-**Source spec:** [`docs/PRD.md`](../../PRD.md) §10.1–10.4, Appendix B
+**Source spec:** [`docs/PRD.md`](../PRD.md) §10.1–10.4, Appendix B
 **Depends on:** P1 (type-only imports from `@anvil/schema`)
 
 ---
