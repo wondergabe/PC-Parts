@@ -12,6 +12,28 @@
 
 ---
 
+## Errata — 2026-08-01
+
+Adversarial review found errors in v1.0, including three arithmetic contradictions internal to this document. Corrections are applied inline below and summarised here. **Where an earlier reading of this document informed a decision, re-check it against this list.**
+
+| # | Section | Error | Correction |
+|---|---|---|---|
+| E1 | §12.6, §20 | Verification estimated at 15–20 days while the same document states 10–20 min per part × 2,000 parts — which is 333–667 hours, or 42–83 workdays | Estimate replaced. Real rate is measured in [P0 Task 5](plans/00-data-feasibility-gate.md) |
+| E2 | §20 | Phase 1 stated as 9–13 weeks; the plan estimates total 90–119 developer-days ≈ 18–24 weeks, and the sequencing implied a second developer | Corrected to ~30 weeks solo. See [plan index](plans/index.md) |
+| E3 | §12.5 vs §14.4 | §12.5 hides offers older than 72h; §14.4 shows last-known prices when all sources fail. Contradictory | §12.5 wins. Degradation shows an explicit no-current-price state |
+| E4 | §11.1 | Typed tables were chosen over EAV so the engine could query specs relationally — then the hardest structures (`m2_slots`, `pcie_slots`, `connectors`, `radiator_support`) were put in JSONB, which is exactly what the rules query | Those four become child tables |
+| E5 | §11.2 | `UNIQUE (part_id, retailer_id, condition)` cannot represent multiple sellers, bundles, or pickup locations at one retailer | Constraint widened |
+| E6 | §13.1, §9.1 R3 | "Hallucination structurally impossible" holds only for part IDs and prices; the explanation model can still invent thermals, benchmarks, and comparative claims a currency regex never catches | Claim scoped, non-numeric grounding checks added |
+| E7 | §13.3 | Beam search cannot honestly report infeasibility — a bounded beam can discard the only prefix leading to a valid build | Replaced with branch-and-bound / CSP |
+| E8 | §12.2 | Amazon PA-API terms are obsolete; the programme was replaced in 2026 with stricter qualifying-sales and inactivity-revocation rules | Marked unverified; must be re-checked in P0 Task 2 |
+| E9 | Appendix B | `MEM_CHANNEL_CONFIG` is simply wrong — three DIMMs on a dual-channel CPU work | Downgraded from BLOCKER to INFO |
+| E10 | §7, §8 | No plan delivered multi-retailer cart export, despite it being the North Star metric and the revenue mechanism | Logged as a gap needing an owner |
+| E11 | §10 | Independent case maxima do not compose: a long GPU, a front radiator, and drive cages each pass their own limit while no single layout fits all three | Constrained layout-feasibility pass added to P2 |
+
+**A note on E1 and E2.** These were not small errors. They understated the project by roughly a factor of two and would have set expectations that could not be met. The schedule in this document is now derived from the sum of the plan estimates rather than asserted independently.
+
+---
+
 ## Table of Contents
 
 1. [Executive Summary](#1-executive-summary)
@@ -292,7 +314,7 @@ Each phase is independently shippable. Phase 2 does not start until Phase 1's ac
 **Requirements:**
 - R1: Time from submit to first rendered part ≤ 4s (p90).
 - R2: The solver must return a zero-BLOCKER build or explicitly report why it could not (e.g. "no valid build exists at $600 with a discrete GPU").
-- R3: Every returned part must exist in the catalog with a live offer. No hallucinated parts is a hard invariant, structurally guaranteed by never letting the LLM name parts.
+- R3: Every returned part must exist in the catalog with a live offer. No hallucinated parts is a hard invariant, structurally guaranteed by never letting the LLM name parts. This covers part identity and price only — see §13.5 for the separate controls on fabricated performance and comparative claims (E6).
 - R4: If the LLM is unavailable, the flow falls back to the chip-based questionnaire feeding the same solver. The feature degrades to non-conversational; it does not break.
 - R5: Total AI cost per completed guided build ≤ $0.05.
 
@@ -456,7 +478,22 @@ Non-negotiable, because a wrong verdict is the one failure that kills the produc
 
 Part specs are stored in **per-category typed tables** (`cpus`, `gpus`, `motherboards`, …) joined 1:1 to a shared `parts` table, with a `jsonb` `extra` column for long-tail attributes.
 
-**Rationale.** An Entity-Attribute-Value model is the obvious choice for heterogeneous specs and the wrong one here. The compatibility engine and the faceted filter both need typed, indexed, range-queryable access to specific fields (`max_gpu_length_mm`, `tdp_w`); EAV makes every such query a self-join and destroys filter performance. Typed columns also make invalid data unrepresentable at the schema level. Cost: a migration per new spec field. That cost is acceptable and paid rarely, because the field set stabilizes after the first few categories.
+**Rationale.** An Entity-Attribute-Value model is the obvious choice for heterogeneous specs and the wrong one here. The compatibility engine and the faceted filter both need typed, indexed, range-queryable access to specific fields (`max_gpu_length_mm`, `tdp_w`); EAV makes every such query a self-join and destroys filter performance. Typed columns also make invalid data unrepresentable at the schema level. Cost: a migration per new spec field.
+
+**Correction (E4).** v1.0 then contradicted itself by putting the hardest structures — `m2_slots`, `pcie_slots`, `connectors`, `radiator_support` — into a `jsonb` column. Those are *precisely* the fields the compatibility rules query, so the justification above argued against exactly what the schema did.
+
+**These four become child tables**, not JSONB:
+
+```
+m2_slots          part_id, slot_index, key, lengths[], pcie_gen, lane_source, shared_with[]
+pcie_slots        part_id, slot_index, physical_size, electrical_lanes, gen, bifurcation
+power_connectors  part_id, connector_type, count            -- both PSU-side and GPU-side
+radiator_mounts   part_id, position, sizes_mm[], max_thickness_mm
+```
+
+This also fixes a second problem review surfaced: **provenance is per-field, and a JSONB blob has one confidence value for an entire array.** Child rows can carry per-row confidence, which is what confidence gating actually requires (§11.4). The `extra` jsonb column remains, for genuinely unstructured long-tail attributes only.
+
+The claim that "the field set stabilizes after the first few categories" was also wrong. New sockets, connector standards, and SKU revisions make migrations routine. Plan for them rather than assuming they stop.
 
 ### 11.2 Core schema
 
@@ -478,7 +515,11 @@ retailers            id, name, slug, affiliate_program, region, logo_url,
 offers               id, part_id, retailer_id, url, affiliate_url,
                      price_cents, shipping_cents, currency, in_stock,
                      condition, fetched_at, source_id
-                     UNIQUE (part_id, retailer_id, condition)
+                     seller_name, fulfilment(direct|marketplace), location_id
+                     UNIQUE (part_id, retailer_id, condition, seller_name, location_id)
+                     -- E5: the original 3-column key silently collapsed multiple
+                     -- marketplace sellers, bundles, and store pickup locations
+                     -- into one row, discarding the cheapest offer at random.
 
 price_history        part_id, retailer_id, price_cents, recorded_at
                      (partitioned monthly; daily min/avg rollups for charting)
@@ -554,7 +595,7 @@ Consequences: adding a retailer touches one file; a scraper can be swapped for a
 |---|---|---|---|
 | 1 | Official APIs | eBay Browse API; Best Buy API (availability varies) | Legally clean, stable, rate-limited. Start here |
 | 2 | Affiliate product feeds | Impact / CJ / Rakuten merchant catalogs (Newegg and others) | Bulk CSV/XML, updated daily. High coverage, low freshness |
-| 3 | Amazon PA-API | Amazon | **Gated:** requires 3 qualifying sales within 180 days of approval or access is revoked. Chicken-and-egg for a new site — plan to add it after launch traffic exists |
+| 3 | Amazon | Amazon | ⚠️ **Terms in v1.0 are obsolete (E8).** PA-API was replaced in 2026; the successor programme reportedly requires ~10 qualifying sales in 30 days and revokes access after a sales-free period. **Verify current terms in P0 Task 2 before planning around Amazon at all.** Do not assume it is available at launch |
 | 4 | Scrapers | Retailers without programs | Isolated adapter; see §12.4 |
 
 *All specific program terms must be re-verified at implementation time — affiliate program rules change.*
@@ -588,7 +629,9 @@ Scrapers are treated as an untrusted, expendable subsystem:
 | Active catalog | 6–12 hours |
 | EOL / long tail | 24–48 hours |
 
-Offers older than 24h show a staleness indicator; older than 72h are hidden entirely. **We would rather show no price than a wrong one.**
+Offers older than 24h show a staleness indicator; older than 72h are hidden entirely. **We would rather show no price than a wrong one.** This rule wins over §14.4, which v1.0 contradicted by promising last-known prices during a total source outage (E3) — in that case the UI shows an explicit no-current-price state, not a stale number.
+
+**`fetched_at` measures when we polled, not when the merchant changed the price.** Polling a daily feed every 30 minutes does not make it 30 minutes fresh, and the table above describes poll cadence, not truth. Each source therefore declares its own **maximum useful freshness**, and the displayed staleness is `max(age_since_fetch, source_update_interval)`. A source whose real update interval exceeds 24h can never show a "current" price, however often we poll it.
 
 ### 12.6 Spec ingestion
 
@@ -599,7 +642,11 @@ Distinct from price ingestion and mostly a one-time-per-part cost.
 3. Automated sanity checks: units, plausible ranges, cross-field consistency.
 4. Human review queue, prioritized by (a) whether the field feeds a BLOCKER rule and (b) part popularity. Approving promotes fields to `VERIFIED`.
 
-Realistically this is ~10–20 minutes of human review per part for the first hundred, dropping sharply as extraction prompts are tuned per category. Budget this explicitly — it is the single largest non-engineering cost in Phase 1.
+**Cost — corrected (E1).** At ~10–20 minutes of human review per part, 2,000 parts is **333–667 hours: 42–83 workdays**, not the 15–20 days v1.0 claimed. Those two figures were in the same document and could not both be true.
+
+This is the single largest cost in the entire project, engineering included, and it is the reason [P0 Task 5](plans/00-data-feasibility-gate.md) measures the real per-part rate with a timer before anything is built against it. If the measured median exceeds ~8 minutes, the catalog is not solo-achievable at 2,000 parts and the launch scope drops to 300–500 current-generation parts.
+
+Do not re-estimate this. Measure it.
 
 ---
 
@@ -614,7 +661,14 @@ user text → [LLM: extract BuildIntent] → [SOLVER: deterministic, catalog-bou
           → validated build → [LLM: explain, grounded in the build + specs] → user
 ```
 
-This is what makes an AI-native product trustworthy rather than a demo. Hallucinated parts and hallucinated prices are structurally impossible, not prompt-mitigated.
+This is what makes an AI-native product trustworthy rather than a demo.
+
+**Scope of the guarantee (E6).** Hallucinated **part identities and prices** are structurally impossible, because the model never names a part and never reads a price. That guarantee does **not** extend to everything the explanation model says. It can still invent thermals, acoustics, benchmark figures, upgrade headroom, or a bare comparative like "this one runs cooler" — none of which a currency-format validator detects.
+
+Two additional controls are therefore required, and v1.0 was wrong to imply the architecture alone was sufficient:
+
+- **Claim whitelisting.** Explanations may assert only from spec fields present in the supplied context. Performance, thermal, and acoustic claims are prohibited outright until benchmark data is sourced in Phase 2 — the model is given no such data, so any such claim is fabricated by construction.
+- **Comparative grounding.** Any comparative ("cheaper", "faster", "quieter") must cite the two `part_id`s and the field being compared. Uncited comparatives are stripped by the same post-generation validator that handles prices.
 
 ### 13.2 `BuildIntent` — the structured contract
 
@@ -647,7 +701,11 @@ Not an LLM. A constrained optimizer over the live catalog.
 
 1. **Budget allocation.** Apply a use-case profile that distributes budget across categories (e.g. gaming at 1440p → GPU ~35–40%, CPU ~15%, with floors and ceilings per category). Profiles are hand-tuned data, versioned and testable.
 2. **Candidate generation.** For each category, query parts within the allocated band, ranked by a value score.
-3. **Constrained search.** Beam search across categories, pruning any partial build that violates a BLOCKER rule. Compatibility is enforced *during* search, not validated after — this is why it always returns valid builds.
+3. **Constrained search — corrected (E7).** v1.0 specified beam search and claimed it either returns a valid build or proves none exists. **That claim is false:** a bounded beam can discard the only partial build that leads to a valid completion, so "no valid build exists" may simply be wrong, and results depend on category ordering and beam width.
+
+   Use **branch-and-bound over a CSP formulation** instead: exact total-cost constraints, compatibility as constraints rather than post-filters, and a bound derived from the best complete build found so far. It can report infeasibility honestly, because exhausting the search space is a proof rather than a heuristic.
+
+   In-search pruning is also only sound for **monotonic** constraints — ones that cannot become satisfied by adding more parts. Slot assignment, radiator placement, lane sharing, and connector allocation are *assignment* problems: a partial configuration can look invalid under one placement and be valid under another. Those must be deferred to the feasibility pass over complete candidates, never used to prune.
 4. **Rebalancing.** If a category cannot be filled within budget, reallocate from the most over-provisioned category and retry. If no valid build exists, return a structured explanation of the binding constraint.
 5. **Scoring.** Rank complete builds by weighted fit to the stated priorities.
 
@@ -913,7 +971,10 @@ This means the business scales on **completed builds**, not pageviews — which 
 
 Estimated for a **solo, AI-assisted developer**. Ranges reflect genuine uncertainty in data work, which is the least predictable component.
 
-### Phase 0 — Foundations (2–3 weeks)
+### Phase 0 — Data Feasibility Gate (2 weeks, hard-capped)
+Measures offer coverage, match precision, verification rate, and source availability against pre-committed thresholds, then declares GO, DESCOPE, or STOP. See [P0](plans/00-data-feasibility-gate.md). **Nothing below starts until this clears.**
+
+### Phase 0.5 — Foundations (2–3 weeks)
 - Monorepo, CI, Vercel + Railway + Supabase provisioning
 - `packages/schema` spec-definition system and code generation
 - Database schema and migrations for 8 categories
@@ -923,7 +984,9 @@ Estimated for a **solo, AI-assisted developer**. Ranges reflect genuine uncertai
 
 **Exit:** an empty but fully wired application; one category's schema generating DB, types, and facets end to end.
 
-### Phase 1 — MVP (9–13 weeks)
+### Phase 1 — MVP (~24 weeks solo, or ~16 if P0 returns DESCOPE)
+
+> **Corrected (E2).** v1.0 said 9–13 weeks. The per-workstream estimates below sum to more than that on their own, and the sequencing table assumed a second developer. The authoritative schedule is the week-by-week in the [plan index](plans/index.md); the ranges below are per-workstream effort, not calendar time, and they do not overlap for one person.
 | Workstream | Estimate |
 |---|---|
 | Compatibility engine — all rules + full test suite | 2–3 wks |
@@ -1033,7 +1096,6 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 | `MB_DIMENSIONS_CASE` | Motherboard physical dimensions must fit case standoffs (E-ATX variance) |
 | `M2_HEATSINK_CLEARANCE` | M.2 heatsink height must not conflict with GPU or cooler position |
 | `COOLER_TYPE_CASE` | Custom loop components must be mountable in the case |
-| `MEM_CHANNEL_CONFIG` | Module count must be valid for the CPU's memory channel configuration |
 | `PSU_12VHPWR_NATIVE` | GPUs requiring 12V-2x6 must have a native connector or a manufacturer-supplied adapter |
 | `FAN_MOUNT_COUNT` | Case fan count must not exceed available mounts |
 
@@ -1068,6 +1130,7 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 | `NO_WIFI` | Motherboard lacks Wi-Fi |
 | `INCLUDED_COOLER` | CPU includes a cooler; the separate cooler may be unnecessary |
 | `MEM_SINGLE_CHANNEL` | Single module runs in single-channel mode, reducing performance |
+| `MEM_ASYMMETRIC_POPULATION` | Module count is not a multiple of the CPU's memory channels, so some memory runs slower. Works fine — replaces the incorrect `MEM_CHANNEL_CONFIG` blocker (E9) |
 | `CASE_AIRFLOW_RESTRICTED` | Solid-front case with a high-heat configuration |
 | `NO_INCLUDED_FANS` | Case ships with no fans |
 
