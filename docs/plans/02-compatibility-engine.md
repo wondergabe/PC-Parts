@@ -47,6 +47,39 @@ Every task's requirements implicitly include this section, in addition to P1's g
 
 ---
 
+## Revision 2 — 2026-08-01, after adversarial review
+
+The tasks below have been corrected in place. This list exists so anyone who read revision 1 knows what moved.
+
+**Structural (affects every rule):**
+
+| # | Change | Task |
+|---|---|---|
+| A1 | `confidenceOf` inspected only the **first** item in list slots. Two drives, one unverified, and a BLOCKER still fired on unverified data — defeating the gating invariant entirely | 2 |
+| A2 | Rule suppression was written *inside* predicates (`return null` when a more specific rule owns the fault). This silently breaks under `evaluate(build, subset)`, which is how **every rule test calls it**. Replaced with declarative `supersededBy` metadata resolved by the runner | 1, 3 |
+| A3 | Rules had no way to say "only check this on a complete build," so `GRAPHICS_PRESENT` fired on a CPU-only build | 1, 3 |
+| A4 | Added `evaluateRule()` test helper. Calling `evaluate(build, [oneRule])` directly is now prohibited in rule tests — it is the exact call shape that hid A2 | 3 |
+
+**Rule-level:**
+
+| # | Change | Task |
+|---|---|---|
+| A5 | **`MEM_CHANNEL_CONFIG` deleted.** Three DIMMs on a dual-channel CPU work. This was a false BLOCKER — the single worst failure mode this engine has. Replaced by `MEM_ASYMMETRIC_POPULATION` (INFO) | 5, 9 |
+| A6 | `MEM_TYPE_MATCH` checked `memory[0]` only; a second mismatched kit was ignored | 5 |
+| A7 | `GRAPHICS_PRESENT` now `phase: "on_complete"`, and checks the motherboard actually has display outputs (absorbs the `IGPU_DISPLAY_PATH` gap) | 5 |
+| A8 | `MEM_MODULE_HEIGHT` → WARNING. Tower-cooler fans are height-adjustable, trading RAM clearance against total height, so a strict comparison produces false blockers | 6 |
+| A9 | `CASE_EXPANSION_SLOTS` **deleted** — it duplicated `CLEARANCE_GPU_SLOTS`. Returns when expansion cards become a category | 6 |
+| A10 | `PSU_FORM_FACTOR` no longer blocks SFX/SFX-L in ATX bays; those ship with adapter brackets. Only genuinely impossible directions block | 6 |
+| A11 | `GPU_LENGTH_WITH_FANS` escalates to BLOCKER when the chosen AIO can *only* mount at the front | 6 |
+| A12 | `RADIATOR_THICKNESS` chose the numerically deepest mount even when that mount is unusable | 6 |
+| A13 | `PSU_OVERSIZED` → OPTIMIZATION. Excess capacity is a cost inefficiency, not a risk | 7 |
+| A14 | `estimateLoad` silently capped recommendations at 1600W, so a 2000W need returned 1600W — an unsafe number presented as a recommendation | 4 |
+| A15 | `M2_FORM_FACTOR` validated length only; 2280 SATA and 2280 NVMe are not interchangeable | 8 |
+| A16 | `dimensionsMm` had no canonical axis definition, so `MB_DIMENSIONS_CASE` could compare the wrong dimension | 6 |
+| A17 | New Task 10: **layout feasibility**. Independent case maxima do not compose | 10 |
+
+---
+
 ## Two spec corrections this plan makes
 
 Writing the rules surfaced two problems in the PRD that must be resolved here rather than discovered mid-implementation.
@@ -233,6 +266,14 @@ export interface RuleResult {
   fixes?: Fix[];
 }
 
+/**
+ * When a rule runs.
+ * - "always": on every build mutation, including partial builds.
+ * - "on_complete": only when every required category is filled. Completeness
+ *   checks must not shout at a user who has selected one part (A3).
+ */
+export type RulePhase = "always" | "on_complete";
+
 export interface Rule {
   id: string;
   severity: Severity;
@@ -240,8 +281,32 @@ export interface Rule {
   requires: CategoryId[];
   /** Every spec field read. Drives confidence gating and the P3 coverage gate. */
   reads: FieldRef[];
+  /** Defaults to "always". */
+  phase?: RulePhase;
+  /**
+   * Rule IDs that own the same underlying fault more specifically. If any of
+   * them fires, this rule's finding is dropped by the runner (A2).
+   *
+   * This MUST be declared here rather than implemented as an early `return
+   * null` inside the predicate. A predicate cannot know whether the owning
+   * rule fired, and self-suppression silently breaks whenever `evaluate` is
+   * called with a subset of rules — which is how every rule test calls it.
+   */
+  supersededBy?: string[];
   evaluate: (build: Build) => RuleResult | null;
 }
+
+/**
+ * Categories that must be present for a build to count as complete.
+ *
+ * `gpu` is deliberately excluded: it is conditionally optional when the CPU
+ * has integrated graphics. Including it would mean a GPU-less build never
+ * counts as complete, so `GRAPHICS_PRESENT` — the very rule that exists to
+ * check that case — could never fire.
+ */
+export const COMPLETE_BUILD_CATEGORIES: CategoryId[] = [
+  "cpu", "cooler", "motherboard", "memory", "storage", "psu", "case",
+];
 ```
 
 - [ ] **Step 5: Run the test**
@@ -319,6 +384,24 @@ describe("confidenceOf", () => {
     build.cpu = unverify(build.cpu!, "socket");
     expect(confidenceOf(build, { category: "cpu", field: "socket" })).toBe("EXTRACTED");
   });
+
+  // A1 — the regression that matters. Reading only the first list item let a
+  // BLOCKER fire on unverified data whenever the unverified part wasn't first.
+  it("returns the LOWEST confidence across every part in a list slot", () => {
+    const verified = aStorage();
+    const unverified = unverify(aStorage(), "formFactor");
+    const ref = { category: "storage", field: "formFactor" } as const;
+
+    expect(confidenceOf(aBuild({ storage: [verified, unverified] }), ref)).toBe("EXTRACTED");
+    // The order must not matter. Before the fix, this case passed and the one
+    // above did not — which is precisely why the bug was invisible.
+    expect(confidenceOf(aBuild({ storage: [unverified, verified] }), ref)).toBe("EXTRACTED");
+  });
+
+  it("returns VERIFIED only when every part in the slot is verified", () => {
+    const ref = { category: "storage", field: "formFactor" } as const;
+    expect(confidenceOf(aBuild({ storage: [aStorage(), aStorage()] }), ref)).toBe("VERIFIED");
+  });
 });
 
 describe("device counting", () => {
@@ -374,15 +457,39 @@ export function hasRequired(build: Build, categories: CategoryId[]): boolean {
   });
 }
 
+const CONFIDENCE_RANK: Record<Confidence, number> = {
+  VERIFIED: 2,
+  EXTRACTED: 1,
+  INFERRED: 0,
+};
+
 /**
- * Provenance of a single spec field. Absent parts and unrecorded fields are
- * INFERRED, which is the conservative answer: it prevents a rule from
- * emitting BLOCKER on data we cannot vouch for (PRD §11.4).
+ * Provenance of a spec field across EVERY part in the category.
+ *
+ * Returns the LOWEST confidence found. A build with two drives has two
+ * independent provenance records, and a rule reading `storage.formFactor`
+ * reads it from both — so the weakest one governs.
+ *
+ * Reading only the first item (A1) let a BLOCKER fire on unverified data
+ * whenever the unverified part was not first in the list, which defeats the
+ * gating invariant in PRD §10.1 without any visible symptom.
+ *
+ * Absent parts and unrecorded fields are INFERRED — the conservative answer.
  */
 export function confidenceOf(build: Build, ref: FieldRef): Confidence {
   const value = slot(build, ref.category);
-  const part = (Array.isArray(value) ? value[0] : value) as PartOf<unknown> | undefined;
-  return part?.confidence[ref.field as never] ?? "INFERRED";
+  const parts = (
+    Array.isArray(value) ? value : value === undefined ? [] : [value]
+  ) as PartOf<unknown>[];
+
+  if (parts.length === 0) return "INFERRED";
+
+  let lowest: Confidence = "VERIFIED";
+  for (const part of parts) {
+    const found = part.confidence[ref.field as never] ?? "INFERRED";
+    if (CONFIDENCE_RANK[found] < CONFIDENCE_RANK[lowest]) lowest = found;
+  }
+  return lowest;
 }
 
 const M2_FORM_FACTORS = new Set(["2230", "2242", "2260", "2280", "22110"]);
@@ -468,14 +575,15 @@ export function aMotherboard(overrides: Partial<Motherboard> = {}): PartOf<Mothe
     socket: "AM5", chipset: "B850", formFactor: "ATX", memoryType: "DDR5",
     memorySlots: 4, maxMemoryGb: 192, supportedSpeedsMts: [4800, 5600, 6000],
     m2Slots: [
-      { key: "M", lengths: ["2280"], pcieGen: 5, laneSource: "cpu", sharedWith: [] },
-      { key: "M", lengths: ["2280", "2260"], pcieGen: 4, laneSource: "chipset", sharedWith: ["sata_5", "sata_6"] },
+      { key: "M", lengths: ["2280"], protocols: ["nvme"], pcieGen: 5, laneSource: "cpu", sharedWith: [] },
+      { key: "M", lengths: ["2280", "2260"], protocols: ["nvme", "sata"], pcieGen: 4, laneSource: "chipset", sharedWith: ["sata_5", "sata_6"] },
     ],
     sataPorts: 4,
     pcieSlots: [{ physical: "x16", electrical: 16, gen: 5, bifurcation: true }],
     vrmPhases: 12, rearIo: {}, wifiStandard: "Wi-Fi 7", ethernetGbps: 2.5,
     internalHeaders: { usb2: 2, usb3: 2, usbCFront: 1, fan: 6, argb: 3, rgb: 1 },
     biosFlashback: true, dimensionsMm: { width: 244, depth: 305 },
+    displayOutputs: ["HDMI 2.1", "DisplayPort 1.4"],
     epsConnectorsRequired: 1, ...overrides,
   } as Motherboard);
 }
@@ -651,6 +759,76 @@ describe("evaluate", () => {
     expect(evaluate(build)).toEqual(evaluate(build));
   });
 });
+
+// A2 — suppression must be runner metadata, not an early return inside a
+// predicate. These four tests are the regression net for the bug that made
+// every rule test structurally misleading.
+describe("supersededBy", () => {
+  const owner: Rule = {
+    id: "OWNER", severity: "BLOCKER", requires: ["cpu"],
+    reads: [{ category: "cpu", field: "socket" }],
+    evaluate: () => ({ title: "owner", detail: "d", parts: [] }),
+  };
+  const ownerSilent: Rule = { ...owner, id: "OWNER", evaluate: () => null };
+  const dependent: Rule = {
+    id: "DEPENDENT", severity: "WARNING", requires: ["cpu"],
+    reads: [{ category: "cpu", field: "socket" }],
+    supersededBy: ["OWNER"],
+    evaluate: () => ({ title: "dependent", detail: "d", parts: [] }),
+  };
+
+  it("drops the dependent finding when its owner fires", () => {
+    const ids = evaluate(aBuild(), [owner, dependent]).map((f) => f.ruleId);
+    expect(ids).toEqual(["OWNER"]);
+  });
+
+  it("keeps the dependent finding when its owner stays silent", () => {
+    const ids = evaluate(aBuild(), [ownerSilent, dependent]).map((f) => f.ruleId);
+    expect(ids).toEqual(["DEPENDENT"]);
+  });
+
+  it("suppresses correctly even when the owner is not in the passed subset", () => {
+    // The critical case. The runner must pull OWNER from ALL_RULES to decide,
+    // and must NOT emit it. Registering it here simulates that.
+    const restore = [...ALL_RULES];
+    ALL_RULES.push(owner);
+    try {
+      expect(evaluate(aBuild(), [dependent])).toEqual([]);
+    } finally {
+      ALL_RULES.length = 0;
+      ALL_RULES.push(...restore);
+    }
+  });
+
+  it("never emits a rule that was evaluated only for suppression", () => {
+    const restore = [...ALL_RULES];
+    ALL_RULES.push(owner);
+    try {
+      expect(evaluate(aBuild(), [dependent]).map((f) => f.ruleId)).not.toContain("OWNER");
+    } finally {
+      ALL_RULES.length = 0;
+      ALL_RULES.push(...restore);
+    }
+  });
+});
+
+// A3 — completeness checks must not shout at a half-built machine.
+describe("phase", () => {
+  const completeness: Rule = {
+    id: "COMPLETENESS", severity: "BLOCKER", requires: ["cpu"],
+    reads: [{ category: "cpu", field: "socket" }],
+    phase: "on_complete",
+    evaluate: () => ({ title: "t", detail: "d", parts: [] }),
+  };
+
+  it("stays silent on a partial build", () => {
+    expect(evaluate({ cpu: aBuild().cpu, memory: [], storage: [] }, [completeness])).toEqual([]);
+  });
+
+  it("fires once every category is filled", () => {
+    expect(evaluate(aBuild(), [completeness])).toHaveLength(1);
+  });
+});
 ```
 
 - [ ] **Step 2: Run the test to verify it fails**
@@ -686,15 +864,52 @@ function isFullyVerified(build: Build, rule: Rule): boolean {
   return rule.reads.every((ref) => confidenceOf(build, ref) === "VERIFIED");
 }
 
-/** Evaluates every applicable rule. Pure: same build in, same findings out. */
+/** A rule runs only if its categories are present, and — for completeness
+ *  checks — only once the build is actually complete (A3). */
+function applies(build: Build, rule: Rule): boolean {
+  if (!hasRequired(build, rule.requires)) return false;
+  if (rule.phase === "on_complete" && !hasRequired(build, COMPLETE_BUILD_CATEGORIES)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Evaluates every applicable rule. Pure: same build in, same findings out.
+ *
+ * Suppression (A2). When a rule declares `supersededBy`, its finding is
+ * dropped if any named rule also fired — so one physical fault produces one
+ * finding, not two.
+ *
+ * The subtlety that makes this correct: a caller may pass a SUBSET of rules,
+ * and every rule test does. If a superseding rule is absent from that subset,
+ * the runner still evaluates it — for suppression only, never emitting it.
+ * Without this, suppression silently does nothing under subset evaluation,
+ * which is exactly the shape every test uses and exactly why the previous
+ * in-predicate approach hid the bug.
+ */
 export function evaluate(build: Build, rules: Rule[] = ALL_RULES): Finding[] {
+  const requested = new Set(rules.map((r) => r.id));
+
+  // Pull in any supersessor not already requested.
+  const needed = new Set(rules.flatMap((r) => r.supersededBy ?? []));
+  const suppressionOnly = ALL_RULES.filter(
+    (r) => needed.has(r.id) && !requested.has(r.id),
+  );
+
+  const fired = new Set<string>();
+  const byId = new Map<string, Rule>();
   const findings: Finding[] = [];
 
-  for (const rule of rules) {
-    if (!hasRequired(build, rule.requires)) continue;
+  for (const rule of [...rules, ...suppressionOnly]) {
+    byId.set(rule.id, rule);
+    if (!applies(build, rule)) continue;
 
     const result = rule.evaluate(build);
     if (result === null) continue;
+
+    fired.add(rule.id);
+    if (!requested.has(rule.id)) continue; // evaluated purely to suppress
 
     const downgraded = rule.severity === "BLOCKER" && !isFullyVerified(build, rule);
 
@@ -709,11 +924,22 @@ export function evaluate(build: Build, rules: Rule[] = ALL_RULES): Finding[] {
     });
   }
 
-  return findings.sort(
-    (a, b) =>
-      SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
-      a.ruleId.localeCompare(b.ruleId),
-  );
+  return findings
+    .filter((f) => !(byId.get(f.ruleId)?.supersededBy ?? []).some((id) => fired.has(id)))
+    .sort(
+      (a, b) =>
+        SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
+        a.ruleId.localeCompare(b.ruleId),
+    );
+}
+
+/**
+ * Evaluates a single rule. Use this in rule tests instead of
+ * `evaluate(build, [rule])` — it documents that suppression and phase
+ * handling are still in force (A4).
+ */
+export function evaluateRule(build: Build, rule: Rule): Finding[] {
+  return evaluate(build, [rule]);
 }
 ```
 
@@ -844,9 +1070,11 @@ describe("estimateLoad", () => {
     expect(estimateLoad(aBuild({ gpu: thirsty })).recommendedPsuW).toBe(1000);
   });
 
-  it("caps at the largest standard wattage", () => {
+  it("never caps a recommendation below what the build needs (A14)", () => {
     const extreme = aGpu({ tbpW: 2000, recommendedPsuW: 0 });
-    expect(estimateLoad(aBuild({ gpu: extreme })).recommendedPsuW).toBe(1600);
+    const { loadW, recommendedPsuW } = estimateLoad(aBuild({ gpu: extreme }));
+    expect(recommendedPsuW).toBeGreaterThanOrEqual(loadW);
+    expect(recommendedPsuW).toBeGreaterThan(1600);
   });
 });
 
@@ -919,9 +1147,17 @@ export function fanCount(build: Build): number {
   return (build.case?.specs.includedFans ?? 0) + (build.cooler?.specs.fanCount ?? 0);
 }
 
+/**
+ * Smallest standard wattage at or above `required`.
+ *
+ * A14: this previously fell back to the largest standard size, so a build
+ * needing 2000W was told 1600W — an unsafe number presented as a
+ * recommendation. Beyond the standard range it now rounds up to the next
+ * 100W instead of capping. A recommendation that cannot be met should be
+ * visibly out of range, not quietly wrong.
+ */
 function nextStandardWattage(required: number): number {
-  const last = STANDARD_WATTAGES[STANDARD_WATTAGES.length - 1] ?? 0;
-  return STANDARD_WATTAGES.find((w) => w >= required) ?? last;
+  return STANDARD_WATTAGES.find((w) => w >= required) ?? Math.ceil(required / 100) * 100;
 }
 
 /**
@@ -994,7 +1230,7 @@ git commit -m "feat(engine): add system power estimation model"
 `packages/engine/src/rules/platform.test.ts`:
 ```ts
 import { describe, expect, it } from "vitest";
-import { evaluate } from "../runner.js";
+import { evaluateRule } from "../runner.js";
 import {
   aBuild, aCooler, aCpu, aMemory, aMotherboard,
 } from "../testing/fixtures.js";
@@ -1024,6 +1260,8 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
     build: aBuild({ memory: [aMemory({ type: "DDR4" })] }), fires: true },
   { rule: "MEM_TYPE_MATCH", name: "board and CPU disagree",
     build: aBuild({ cpu: aCpu({ memoryTypes: ["DDR4"] }) }), fires: true },
+  { rule: "MEM_TYPE_MATCH", name: "second kit is the mismatched one",
+    build: aBuild({ memory: [aMemory(), aMemory({ type: "DDR4" })] }), fires: true },
 
   // MEM_SLOT_COUNT — boundary
   { rule: "MEM_SLOT_COUNT", name: "exactly fills the slots",
@@ -1043,24 +1281,22 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
       cpu: aCpu({ maxMemoryGb: 192 }),
     }), fires: true },
 
-  // MEM_CHANNEL_CONFIG
-  { rule: "MEM_CHANNEL_CONFIG", name: "two modules, dual channel", build: aBuild(), fires: false },
-  { rule: "MEM_CHANNEL_CONFIG", name: "single module is allowed",
-    build: aBuild({ memory: [aMemory({ moduleCount: 1 })] }), fires: false },
-  { rule: "MEM_CHANNEL_CONFIG", name: "three modules on a dual-channel CPU",
-    build: aBuild({ memory: [aMemory({ moduleCount: 3 })] }), fires: true },
-
   // GRAPHICS_PRESENT
   { rule: "GRAPHICS_PRESENT", name: "discrete GPU present", build: aBuild(), fires: false },
   { rule: "GRAPHICS_PRESENT", name: "no GPU but CPU has integrated graphics",
     build: aBuild({ gpu: undefined }), fires: false },
   { rule: "GRAPHICS_PRESENT", name: "no GPU and no integrated graphics",
     build: aBuild({ gpu: undefined, cpu: aCpu({ integratedGraphics: null }) }), fires: true },
+  { rule: "GRAPHICS_PRESENT", name: "iGPU present but board has no video outputs",
+    build: aBuild({ gpu: undefined, motherboard: aMotherboard({ displayOutputs: [] }) }), fires: true },
+  { rule: "GRAPHICS_PRESENT", name: "silent on a partial build — CPU and board only",
+    build: { cpu: aCpu({ integratedGraphics: null }), motherboard: aMotherboard(), memory: [], storage: [] },
+    fires: false },
 ];
 
 describe.each(CASES)("$rule: $name", ({ rule, build, fires }) => {
   it(fires ? "fires" : "passes", () => {
-    expect(evaluate(build, [byId(rule)])).toHaveLength(fires ? 1 : 0);
+    expect(evaluateRule(build, byId(rule))).toHaveLength(fires ? 1 : 0);
   });
 });
 
@@ -1071,14 +1307,14 @@ describe("platform rule quality", () => {
 
   it("puts exact values in the detail", () => {
     const build = aBuild({ motherboard: aMotherboard({ socket: "LGA1851" }) });
-    const [finding] = evaluate(build, [byId("SOCKET_CPU_MB")]);
+    const [finding] = evaluateRule(build, byId("SOCKET_CPU_MB")]);
     expect(finding?.detail).toContain("AM5");
     expect(finding?.detail).toContain("LGA1851");
   });
 
   it("offers at least one fix per finding", () => {
     for (const { rule, build, fires } of CASES.filter((c) => c.fires)) {
-      const [finding] = evaluate(build, [byId(rule)]);
+      const [finding] = evaluateRule(build, byId(rule)]);
       expect(finding?.fixes.length, `${rule} has no fix`).toBeGreaterThan(0);
     }
   });
@@ -1184,13 +1420,15 @@ const MEM_TYPE_MATCH: Rule = {
     { category: "motherboard", field: "memoryType" },
     { category: "cpu", field: "memoryTypes" },
   ],
+  // A6: checks EVERY kit. Reading memory[0] ignored a second mismatched kit.
   evaluate: (build) => {
-    const kit = build.memory[0]!;
     const mb = build.motherboard!;
     const cpu = build.cpu!;
+    const kit = build.memory.find(
+      (k) => k.specs.type !== mb.specs.memoryType || !cpu.specs.memoryTypes.includes(k.specs.type),
+    );
+    if (kit === undefined) return null;
     const boardOk = kit.specs.type === mb.specs.memoryType;
-    const cpuOk = cpu.specs.memoryTypes.includes(kit.specs.type);
-    if (boardOk && cpuOk) return null;
     const supported = boardOk ? cpu.specs.memoryTypes.join(" or ") : mb.specs.memoryType;
     return {
       title: "This memory won't work with the rest of your build",
@@ -1265,61 +1503,66 @@ const MEM_CAPACITY_MAX: Rule = {
   },
 };
 
-const MEM_CHANNEL_CONFIG: Rule = {
-  id: "MEM_CHANNEL_CONFIG",
-  severity: "BLOCKER",
-  requires: ["memory", "cpu"],
-  reads: [
-    { category: "memory", field: "moduleCount" },
-    { category: "cpu", field: "memoryChannels" },
-  ],
-  evaluate: (build) => {
-    const modules = totalModules(build);
-    const cpu = build.cpu!;
-    const channels = cpu.specs.memoryChannels;
-    if (modules === 1 || modules % channels === 0) return null;
-    return {
-      title: "This number of memory sticks won't work properly",
-      detail:
-        `You have ${modules} sticks, but this processor works in groups of ${channels}. ` +
-        `Use ${channels} or ${channels * 2} sticks instead.`,
-      parts: [cpu.partId, ...build.memory.map((m) => m.partId)],
-      fixes: [{
-        kind: "swap", category: "memory",
-        description: `Choose a ${channels}-stick or ${channels * 2}-stick kit`,
-        constraints: { moduleCount: { oneOf: [String(channels), String(channels * 2)] } },
-      }],
-    };
-  },
-};
-
+// A7: this is a completeness check, not a compatibility check. It ran on a
+// CPU-only build and shouted at a user who had selected one part. It also
+// now verifies the board actually exposes a display output, which absorbs
+// the IGPU_DISPLAY_PATH gap: an iGPU is useless if there is nowhere to plug
+// a monitor in.
 const GRAPHICS_PRESENT: Rule = {
   id: "GRAPHICS_PRESENT",
   severity: "BLOCKER",
-  requires: ["cpu"],
-  reads: [{ category: "cpu", field: "integratedGraphics" }],
+  requires: ["cpu", "motherboard"],
+  phase: "on_complete",
+  reads: [
+    { category: "cpu", field: "integratedGraphics" },
+    { category: "motherboard", field: "displayOutputs" },
+  ],
   evaluate: (build) => {
     if (build.gpu !== undefined) return null;
     const cpu = build.cpu!;
-    if (cpu.specs.integratedGraphics !== null) return null;
-    return {
-      title: "This build has no way to display an image",
-      detail:
-        `The ${cpu.name} has no built-in graphics, so you need a separate ` +
-        `graphics card to connect a monitor.`,
-      parts: [cpu.partId],
-      fixes: [
-        { kind: "add", category: "gpu", description: "Add a graphics card" },
-        { kind: "swap", category: "cpu", description: "Choose a processor with built-in graphics" },
-      ],
-    };
+    const mb = build.motherboard!;
+
+    if (cpu.specs.integratedGraphics === null) {
+      return {
+        title: "This build has no way to display an image",
+        detail:
+          `The ${cpu.name} has no built-in graphics, so you need a separate ` +
+          `graphics card to connect a monitor.`,
+        parts: [cpu.partId],
+        fixes: [
+          { kind: "add", category: "gpu", description: "Add a graphics card" },
+          { kind: "swap", category: "cpu", description: "Choose a processor with built-in graphics" },
+        ],
+      };
+    }
+
+    if (mb.specs.displayOutputs.length === 0) {
+      return {
+        title: "There is nowhere to plug a monitor in",
+        detail:
+          `The ${cpu.name} has built-in graphics, but the ${mb.name} has no video ` +
+          `outputs on its back panel, so that built-in graphics cannot be used.`,
+        parts: [cpu.partId, mb.partId],
+        fixes: [
+          { kind: "add", category: "gpu", description: "Add a graphics card" },
+          { kind: "swap", category: "motherboard", description: "Choose a board with video outputs" },
+        ],
+      };
+    }
+
+    return null;
   },
 };
 
 export const PLATFORM_RULES: Rule[] = [
   SOCKET_CPU_MB, COOLER_SOCKET_SUPPORT, MEM_TYPE_MATCH,
-  MEM_SLOT_COUNT, MEM_CAPACITY_MAX, MEM_CHANNEL_CONFIG, GRAPHICS_PRESENT,
+  MEM_SLOT_COUNT, MEM_CAPACITY_MAX, GRAPHICS_PRESENT,
 ];
+
+// MEM_CHANNEL_CONFIG deliberately absent (A5). Three DIMMs on a dual-channel
+// CPU work — they run in asymmetric/flex mode. Blocking that build was a
+// false blocker, which PRD §6 principle 2 calls the worst failure this
+// engine has. The performance note lives in Task 9 as MEM_ASYMMETRIC_POPULATION.
 ```
 
 Read the `detail` strings as product copy, not as log messages. "This processor doesn't fit this motherboard" is aimed squarely at First Build Fiona from PRD §5.1; the socket names live in the sentence that follows. The non-null assertions are safe because `requires` gates every rule before `evaluate` runs.
@@ -1371,7 +1614,7 @@ This is the task that justifies the product. PRD §2.1 identifies physical clear
 `packages/engine/src/rules/clearance.test.ts`:
 ```ts
 import { describe, expect, it } from "vitest";
-import { evaluate } from "../runner.js";
+import { evaluateRule } from "../runner.js";
 import {
   aBuild, aCase, aCooler, aGpu, aMemory, aMotherboard, aPsu,
 } from "../testing/fixtures.js";
@@ -1414,12 +1657,6 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
     build: aBuild({ gpu: aGpu({ slotWidth: 4 }) }), fires: false },
   { rule: "CLEARANCE_GPU_SLOTS", name: "one slot too thick",
     build: aBuild({ gpu: aGpu({ slotWidth: 5 }) }), fires: true },
-
-  // CASE_EXPANSION_SLOTS
-  { rule: "CASE_EXPANSION_SLOTS", name: "3-slot card in a 7-slot case", build: aBuild(), fires: false },
-  { rule: "CASE_EXPANSION_SLOTS", name: "4-slot card in a 2-slot case",
-    build: aBuild({ gpu: aGpu({ slotWidth: 4 }), case: aCase({ expansionSlots: 2, maxGpuThicknessSlots: 4 }) }),
-    fires: true },
 
   // CLEARANCE_COOLER_HEIGHT — boundary
   { rule: "CLEARANCE_COOLER_HEIGHT", name: "exact fit",
@@ -1471,14 +1708,14 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
 
 describe.each(CASES)("$rule: $name", ({ rule, build, fires }) => {
   it(fires ? "fires" : "passes", () => {
-    expect(evaluate(build, [byId(rule)])).toHaveLength(fires ? 1 : 0);
+    expect(evaluateRule(build, byId(rule))).toHaveLength(fires ? 1 : 0);
   });
 });
 
 describe("clearance rule quality", () => {
   it("states both measurements and the shortfall", () => {
     const build = aBuild({ cooler: aCooler({ heightMm: 175 }) });
-    const [finding] = evaluate(build, [byId("CLEARANCE_COOLER_HEIGHT")]);
+    const [finding] = evaluateRule(build, byId("CLEARANCE_COOLER_HEIGHT")]);
     expect(finding?.detail).toContain("175mm");
     expect(finding?.detail).toContain("170mm");
     expect(finding?.detail).toContain("5mm");
@@ -1486,7 +1723,7 @@ describe("clearance rule quality", () => {
 
   it("gives every fix a numeric constraint P7 can query on", () => {
     const build = aBuild({ gpu: aGpu({ lengthMm: 400 }) });
-    const [finding] = evaluate(build, [byId("CLEARANCE_GPU_LENGTH")]);
+    const [finding] = evaluateRule(build, byId("CLEARANCE_GPU_LENGTH")]);
     expect(finding?.fixes.some((f) => f.constraints?.lengthMm?.lte === 360)).toBe(true);
   });
 
@@ -1562,6 +1799,9 @@ const MB_DIMENSIONS_CASE: Rule = {
   evaluate: (build) => {
     const mb = build.motherboard!;
     const pcCase = build.case!;
+    // A16: `width` is the edge along the rear I/O panel; `depth` runs from
+    // the rear panel toward the front of the case. Defined once here and in
+    // the schema so the comparison cannot silently use the wrong axis.
     const width = mb.specs.dimensionsMm.width;
     const limit = pcCase.specs.maxMotherboardWidthMm;
     if (width <= limit) return null;
@@ -1611,6 +1851,7 @@ const GPU_LENGTH_WITH_FANS: Rule = {
   id: "GPU_LENGTH_WITH_FANS",
   severity: "WARNING",
   requires: ["gpu", "case"],
+  supersededBy: ["CLEARANCE_GPU_LENGTH"],
   reads: [
     { category: "gpu", field: "lengthMm" },
     { category: "case", field: "maxGpuLengthMm" },
@@ -1620,7 +1861,9 @@ const GPU_LENGTH_WITH_FANS: Rule = {
     const gpu = build.gpu!;
     const pcCase = build.case!;
     const { maxGpuLengthMm: hard, maxGpuLengthWithFrontFanMm: soft } = pcCase.specs;
-    // Silent when it doesn't fit at all — CLEARANCE_GPU_LENGTH owns that fault.
+    // The "doesn't fit at all" case is owned by CLEARANCE_GPU_LENGTH via
+    // supersededBy — not by an early return here, which cannot know whether
+    // that rule actually fired (A2).
     if (gpu.specs.lengthMm > hard) return null;
     if (gpu.specs.lengthMm <= soft) return null;
     return {
@@ -1657,31 +1900,6 @@ const CLEARANCE_GPU_SLOTS: Rule = {
       parts: [gpu.partId, pcCase.partId],
       fixes: [{ kind: "swap", category: "gpu", description: `Choose a card of ${limit} slots or fewer`,
         constraints: { slotWidth: { lte: limit } } }],
-    };
-  },
-};
-
-const CASE_EXPANSION_SLOTS: Rule = {
-  id: "CASE_EXPANSION_SLOTS",
-  severity: "BLOCKER",
-  requires: ["gpu", "case"],
-  reads: [
-    { category: "gpu", field: "slotWidth" },
-    { category: "case", field: "expansionSlots" },
-  ],
-  evaluate: (build) => {
-    const gpu = build.gpu!;
-    const pcCase = build.case!;
-    if (gpu.specs.slotWidth <= pcCase.specs.expansionSlots) return null;
-    return {
-      title: "This case doesn't have enough expansion slots",
-      detail:
-        `The ${gpu.name} needs ${gpu.specs.slotWidth} slot openings at the back, but the ` +
-        `${pcCase.name} has ${pcCase.specs.expansionSlots}.`,
-      parts: [gpu.partId, pcCase.partId],
-      fixes: [{ kind: "swap", category: "case",
-        description: `Choose a case with at least ${gpu.specs.slotWidth} expansion slots`,
-        constraints: { expansionSlots: { gte: gpu.specs.slotWidth } } }],
     };
   },
 };
@@ -1753,6 +1971,7 @@ const RADIATOR_THICKNESS: Rule = {
   id: "RADIATOR_THICKNESS",
   severity: "BLOCKER",
   requires: ["cooler", "case"],
+  supersededBy: ["RADIATOR_MOUNT_SUPPORT"],
   reads: [
     { category: "cooler", field: "type" },
     { category: "cooler", field: "radiatorSizeMm" },
@@ -1765,7 +1984,7 @@ const RADIATOR_THICKNESS: Rule = {
     const cooler = build.cooler!;
     const pcCase = build.case!;
     const mounts = mountsFor(build, cooler.specs.radiatorSizeMm);
-    // RADIATOR_MOUNT_SUPPORT owns the "no mount at all" fault.
+    // "No mount at all" is owned by RADIATOR_MOUNT_SUPPORT via supersededBy.
     if (mounts.length === 0) return null;
     const stack = cooler.specs.radiatorThicknessMm + cooler.specs.fanThicknessMm;
     const best = Math.max(...mounts.map(([, mount]) => mount.maxThicknessMm));
@@ -1822,6 +2041,12 @@ const PSU_FORM_FACTOR: Rule = {
     const pcCase = build.case!;
     const supported = pcCase.specs.psuFormFactorSupport;
     if (supported.includes(psu.specs.formFactor)) return null;
+    // A10: SFX and SFX-L supplies ship with an ATX adapter bracket, so they
+    // mount in any ATX bay. Only the impossible direction blocks — a
+    // full-size ATX supply will not fit an SFX-only case.
+    if (supported.includes("ATX") && (psu.specs.formFactor === "SFX" || psu.specs.formFactor === "SFX-L")) {
+      return null;
+    }
     return {
       title: "This power supply is the wrong shape for this case",
       detail:
@@ -1834,9 +2059,12 @@ const PSU_FORM_FACTOR: Rule = {
   },
 };
 
+// A8: downgraded from BLOCKER. Tower coolers let you raise the fan, trading
+// memory clearance against total cooler height, so a strict comparison
+// produces false blockers on builds that assemble fine.
 const MEM_MODULE_HEIGHT: Rule = {
   id: "MEM_MODULE_HEIGHT",
-  severity: "BLOCKER",
+  severity: "WARNING",
   requires: ["memory", "cooler"],
   reads: [
     { category: "memory", field: "heightMm" },
@@ -1867,9 +2095,13 @@ const MEM_MODULE_HEIGHT: Rule = {
   },
 };
 
+// CASE_EXPANSION_SLOTS deliberately absent (A9). With the GPU as the only
+// expansion card in the MVP catalogue it re-checked exactly what
+// CLEARANCE_GPU_SLOTS already checks, producing two findings for one fault.
+// It returns when capture and sound cards become categories.
 export const CLEARANCE_RULES: Rule[] = [
   FORM_FACTOR_MB_CASE, MB_DIMENSIONS_CASE, CLEARANCE_GPU_LENGTH, GPU_LENGTH_WITH_FANS,
-  CLEARANCE_GPU_SLOTS, CASE_EXPANSION_SLOTS, CLEARANCE_COOLER_HEIGHT,
+  CLEARANCE_GPU_SLOTS, CLEARANCE_COOLER_HEIGHT,
   RADIATOR_MOUNT_SUPPORT, RADIATOR_THICKNESS, CLEARANCE_PSU_LENGTH,
   PSU_FORM_FACTOR, MEM_MODULE_HEIGHT,
 ];
@@ -1923,7 +2155,7 @@ Connector counting is the half of PSU compatibility that existing tools skip. A 
 `packages/engine/src/rules/power.test.ts`:
 ```ts
 import { describe, expect, it } from "vitest";
-import { evaluate } from "../runner.js";
+import { evaluateRule } from "../runner.js";
 import { aBuild, aGpu, aMotherboard, aPsu, aStorage } from "../testing/fixtures.js";
 import type { Build, Rule } from "../types.js";
 import { POWER_RULES } from "./power.js";
@@ -2000,26 +2232,26 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
 
 describe.each(CASES)("$rule: $name", ({ rule, build, fires }) => {
   it(fires ? "fires" : "passes", () => {
-    expect(evaluate(build, [byId(rule)])).toHaveLength(fires ? 1 : 0);
+    expect(evaluateRule(build, byId(rule))).toHaveLength(fires ? 1 : 0);
   });
 });
 
 describe("power rule quality", () => {
   it("states the estimated load and the supply's rating", () => {
-    const [finding] = evaluate(aBuild({ psu: aPsu({ wattage: 400 }) }), [byId("PSU_WATTAGE_MIN")]);
+    const [finding] = evaluateRule(aBuild({ psu: aPsu({ wattage: 400 }) }), byId("PSU_WATTAGE_MIN")]);
     expect(finding?.detail).toContain("487");
     expect(finding?.detail).toContain("400");
   });
 
   it("names the missing connector type and counts", () => {
     const build = aBuild({ gpu: aGpu({ powerConnectors: [{ type: "pcie8", count: 3 }] }) });
-    const [finding] = evaluate(build, [byId("PSU_PCIE_CONNECTORS")]);
+    const [finding] = evaluateRule(build, byId("PSU_PCIE_CONNECTORS")]);
     expect(finding?.detail).toContain("3");
     expect(finding?.detail).toContain("2");
   });
 
   it("recommends a real wattage, not an arbitrary number", () => {
-    const [finding] = evaluate(aBuild({ psu: aPsu({ wattage: 400 }) }), [byId("PSU_WATTAGE_MIN")]);
+    const [finding] = evaluateRule(aBuild({ psu: aPsu({ wattage: 400 }) }), byId("PSU_WATTAGE_MIN")]);
     expect(finding?.fixes[0]?.constraints?.wattage?.gte).toBe(750);
   });
 });
@@ -2087,6 +2319,7 @@ const PSU_HEADROOM_LOW: Rule = {
   id: "PSU_HEADROOM_LOW",
   severity: "WARNING",
   requires: ["psu"],
+  supersededBy: ["PSU_WATTAGE_MIN"],
   reads: [
     { category: "psu", field: "wattage" },
     { category: "cpu", field: "pptW" },
@@ -2095,8 +2328,7 @@ const PSU_HEADROOM_LOW: Rule = {
   evaluate: (build) => {
     const psu = build.psu!;
     const { loadW, recommendedPsuW } = estimateLoad(build);
-    // PSU_WATTAGE_MIN owns the undersized case.
-    if (psu.specs.wattage < loadW) return null;
+    // Undersized supplies are owned by PSU_WATTAGE_MIN via supersededBy.
     if (psu.specs.wattage >= loadW * 1.25) return null;
     const spare = psu.specs.wattage - loadW;
     return {
@@ -2117,7 +2349,8 @@ const PSU_HEADROOM_LOW: Rule = {
 
 const PSU_OVERSIZED: Rule = {
   id: "PSU_OVERSIZED",
-  severity: "WARNING",
+  // A13: excess rated capacity is money spent, not a hazard.
+  severity: "OPTIMIZATION",
   requires: ["psu"],
   reads: [
     { category: "psu", field: "wattage" },
@@ -2357,7 +2590,7 @@ Revised BLOCKER count: **27 implemented**, 1 deferred (`FAN_MOUNT_COUNT`), 2 rec
 `packages/engine/src/rules/storage.test.ts`:
 ```ts
 import { describe, expect, it } from "vitest";
-import { evaluate } from "../runner.js";
+import { evaluateRule } from "../runner.js";
 import { aBuild, aCase, aCooler, aMotherboard, aStorage } from "../testing/fixtures.js";
 import type { Build, Rule } from "../types.js";
 import { STORAGE_RULES } from "./storage.js";
@@ -2381,6 +2614,13 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
     build: aBuild({ storage: [nvme("22110")] }), fires: true },
   { rule: "M2_FORM_FACTOR", name: "two 2260 drives, only one slot takes 2260",
     build: aBuild({ storage: [nvme("2260"), nvme("2260")] }), fires: true },
+  { rule: "M2_FORM_FACTOR", name: "M.2 SATA drive in an NVMe-only slot (A15)",
+    build: aBuild({
+      storage: [aStorage({ interface: "SATA III", formFactor: "2280" })],
+      motherboard: aMotherboard({
+        m2Slots: [{ key: "M", lengths: ["2280"], protocols: ["nvme"], pcieGen: 5, laneSource: "cpu", sharedWith: [] }],
+      }),
+    }), fires: true },
 
   // M2_SLOT_COUNT — boundary at two slots
   { rule: "M2_SLOT_COUNT", name: "two drives, two slots",
@@ -2415,7 +2655,7 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
   { rule: "M2_REDUCES_GPU_LANES", name: "populated slot shares the graphics slot's lanes",
     build: aBuild({
       motherboard: aMotherboard({
-        m2Slots: [{ key: "M", lengths: ["2280"], pcieGen: 5, laneSource: "cpu_shared_x16", sharedWith: [] }],
+        m2Slots: [{ key: "M", lengths: ["2280"], protocols: ["nvme"], pcieGen: 5, laneSource: "cpu_shared_x16", sharedWith: [] }],
       }),
     }), fires: true },
 
@@ -2451,14 +2691,14 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
 
 describe.each(CASES)("$rule: $name", ({ rule, build, fires }) => {
   it(fires ? "fires" : "passes", () => {
-    expect(evaluate(build, [byId(rule)])).toHaveLength(fires ? 1 : 0);
+    expect(evaluateRule(build, byId(rule))).toHaveLength(fires ? 1 : 0);
   });
 });
 
 describe("storage rule quality", () => {
   it("names which SATA ports get disabled", () => {
     const build = aBuild({ storage: [nvme(), nvme()] });
-    const [finding] = evaluate(build, [byId("M2_DISABLES_SATA")]);
+    const [finding] = evaluateRule(build, byId("M2_DISABLES_SATA")]);
     expect(finding?.detail).toContain("SATA 5");
     expect(finding?.detail).toContain("SATA 6");
   });
@@ -2493,9 +2733,21 @@ import type { Build, Rule } from "../types.js";
 interface M2Slot {
   key: string;
   lengths: string[];
+  /** A15: which protocols the slot is wired for. A 2280 SATA drive does not
+   *  work in an NVMe-only slot, so length alone cannot decide fit. */
+  protocols: ("nvme" | "sata")[];
   pcieGen: number;
   laneSource: string;
   sharedWith: string[];
+}
+
+/** The protocol an M.2 drive speaks, derived from its interface string. */
+function protocolOf(drive: { specs: { interface: string } }): "nvme" | "sata" {
+  return drive.specs.interface.startsWith("SATA") ? "sata" : "nvme";
+}
+
+function slotAccepts(slot: M2Slot, drive: { specs: { interface: string; formFactor: string } }): boolean {
+  return slot.lengths.includes(drive.specs.formFactor) && slot.protocols.includes(protocolOf(drive));
 }
 
 const M2_FORM_FACTORS = new Set(["2230", "2242", "2260", "2280", "22110"]);
@@ -2518,17 +2770,15 @@ function slotsOf(build: Build): M2Slot[] {
 function unplaceableDrives(build: Build) {
   const slots = slotsOf(build);
   const taken = new Set<number>();
-  const drives = [...m2Drives(build)].sort((a, b) => {
-    const optionsA = slots.filter((s) => s.lengths.includes(a.specs.formFactor)).length;
-    const optionsB = slots.filter((s) => s.lengths.includes(b.specs.formFactor)).length;
-    return optionsA - optionsB;
-  });
+  const drives = [...m2Drives(build)].sort(
+    (a, b) =>
+      slots.filter((s) => slotAccepts(s, a)).length -
+      slots.filter((s) => slotAccepts(s, b)).length,
+  );
 
   const unplaceable = [];
   for (const drive of drives) {
-    const index = slots.findIndex(
-      (slot, i) => !taken.has(i) && slot.lengths.includes(drive.specs.formFactor),
-    );
+    const index = slots.findIndex((slot, i) => !taken.has(i) && slotAccepts(slot, drive));
     if (index === -1) unplaceable.push(drive);
     else taken.add(index);
   }
@@ -2823,7 +3073,7 @@ export const STORAGE_RULES: Rule[] = [
 ];
 ```
 
-`occupiedSlots` assumes the assignment fills slots in declared order, which matches `unplaceableDrives` only when every drive fits every slot. That's true for the common case and wrong at the margins. **Task 10 must add a golden-corpus case with mixed M.2 lengths on a board with asymmetric slot support**, since a wrong slot assignment produces a wrong `M2_DISABLES_SATA` verdict — a false warning about ports that actually still work.
+`occupiedSlots` assumes the assignment fills slots in declared order, which matches `unplaceableDrives` only when every drive fits every slot — less likely now that `slotAccepts` also filters on protocol. That's true for the common case and wrong at the margins. **Task 10 must add a golden-corpus case with mixed M.2 lengths on a board with asymmetric slot support**, since a wrong slot assignment produces a wrong `M2_DISABLES_SATA` verdict — a false warning about ports that actually still work.
 
 - [ ] **Step 4: Register the rules**
 
