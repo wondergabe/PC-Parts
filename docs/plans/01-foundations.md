@@ -1672,6 +1672,12 @@ export const pcCase = defineCategory({
       unit: "L",
       group: "Physical",
     }),
+    frontPanelMaterial: enumOf({
+      label: "Front panel",
+      description: "What the front of the case is made of. Mesh lets air in; solid panels restrict it and run hotter.",
+      values: ["Mesh", "Tempered glass", "Steel", "Acrylic"] as const,
+      group: "Cooling",
+    }),
     sidePanelMaterial: enumOf({
       label: "Side panel",
       description: "What the window is made of, if there is one.",

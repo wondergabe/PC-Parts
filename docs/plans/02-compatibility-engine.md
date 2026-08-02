@@ -4049,4 +4049,548 @@ git commit -m "feat(engine): add case layout feasibility solver"
 
 ---
 
-*Tasks 11–12 continue below.*
+## Task 11: Advisory rules
+
+**Files:**
+- Create: `packages/engine/src/rules/advisory.ts`
+- Modify: `packages/engine/src/rules/index.ts`
+- Test: `packages/engine/src/rules/advisory.test.ts`
+
+**Interfaces:**
+- Consumes: `Rule`, `Build`, `estimateLoad`
+- Produces: `ADVISORY_RULES: Rule[]` — 10 INFO, 2 OPTIMIZATION
+
+These never block anything. They are the difference between a tool that validates and a tool that teaches — PRD §5.1's novice-first promise lives here. `MEM_ASYMMETRIC_POPULATION` is the replacement A5 owes for the deleted `MEM_CHANNEL_CONFIG` blocker.
+
+- [ ] **Step 1: Write the failing test**
+
+`packages/engine/src/rules/advisory.test.ts`:
+```ts
+import { describe, expect, it } from "vitest";
+import { evaluateRule } from "../runner.js";
+import {
+  aBuild, aCase, aCooler, aCpu, aGpu, aMemory, aMotherboard, aStorage,
+} from "../testing/fixtures.js";
+import type { Build, Rule } from "../types.js";
+import { ADVISORY_RULES } from "./advisory.js";
+
+function byId(id: string): Rule {
+  const rule = ADVISORY_RULES.find((r) => r.id === id);
+  if (!rule) throw new Error(`no rule ${id}`);
+  return rule;
+}
+
+const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
+  { rule: "MEM_ASYMMETRIC_POPULATION", name: "two sticks, dual channel", build: aBuild(), fires: false },
+  { rule: "MEM_ASYMMETRIC_POPULATION", name: "three sticks on a dual-channel CPU",
+    build: aBuild({ memory: [aMemory({ moduleCount: 3 })] }), fires: true },
+  { rule: "MEM_ASYMMETRIC_POPULATION", name: "one stick is not asymmetric, just single-channel",
+    build: aBuild({ memory: [aMemory({ moduleCount: 1 })] }), fires: false },
+
+  { rule: "MEM_SINGLE_CHANNEL", name: "one stick",
+    build: aBuild({ memory: [aMemory({ moduleCount: 1 })] }), fires: true },
+  { rule: "MEM_SINGLE_CHANNEL", name: "two sticks", build: aBuild(), fires: false },
+
+  { rule: "M2_GEN_DOWNGRADE", name: "gen 4 drive in a gen 5 slot", build: aBuild(), fires: false },
+  { rule: "M2_GEN_DOWNGRADE", name: "gen 5 drive in a gen 4 slot",
+    build: aBuild({
+      storage: [aStorage({ interface: "PCIe 5.0 x4" })],
+      motherboard: aMotherboard({
+        m2Slots: [{ key: "M", lengths: ["2280"], protocols: ["nvme"], pcieGen: 4, laneSource: "cpu", sharedWith: [] }],
+      }),
+    }), fires: true },
+
+  { rule: "GPU_GEN_DOWNGRADE", name: "gen 5 card in a gen 5 slot", build: aBuild(), fires: false },
+  { rule: "GPU_GEN_DOWNGRADE", name: "gen 5 card in a gen 4 slot",
+    build: aBuild({
+      motherboard: aMotherboard({
+        pcieSlots: [{ physical: "x16", electrical: 16, gen: 4, bifurcation: false }],
+      }),
+    }), fires: true },
+
+  { rule: "CHIPSET_NO_CPU_OC", name: "unlocked CPU on B850", build: aBuild(), fires: false },
+  { rule: "CHIPSET_NO_CPU_OC", name: "unlocked CPU on A620",
+    build: aBuild({ motherboard: aMotherboard({ chipset: "A620" }) }), fires: true },
+  { rule: "CHIPSET_NO_CPU_OC", name: "locked CPU on A620",
+    build: aBuild({ cpu: aCpu({ unlocked: false }), motherboard: aMotherboard({ chipset: "A620" }) }), fires: false },
+
+  { rule: "NO_WIFI", name: "board has Wi-Fi", build: aBuild(), fires: false },
+  { rule: "NO_WIFI", name: "board has none",
+    build: aBuild({ motherboard: aMotherboard({ wifiStandard: null }) }), fires: true },
+
+  { rule: "INCLUDED_COOLER", name: "CPU ships without a cooler", build: aBuild(), fires: false },
+  { rule: "INCLUDED_COOLER", name: "CPU ships with one and a separate cooler is chosen",
+    build: aBuild({ cpu: aCpu({ includedCooler: true }) }), fires: true },
+
+  { rule: "NO_INCLUDED_FANS", name: "case ships with three", build: aBuild(), fires: false },
+  { rule: "NO_INCLUDED_FANS", name: "case ships with none",
+    build: aBuild({ case: aCase({ includedFans: 0 }) }), fires: true },
+
+  { rule: "CASE_AIRFLOW_RESTRICTED", name: "mesh front, hot build", build: aBuild(), fires: false },
+  { rule: "CASE_AIRFLOW_RESTRICTED", name: "glass front, hot build",
+    build: aBuild({ case: aCase({ sidePanelMaterial: "Tempered glass", frontPanelMaterial: "Tempered glass" }), gpu: aGpu({ tbpW: 400 }) }),
+    fires: true },
+
+  { rule: "CUSTOM_LOOP_UNVERIFIABLE", name: "air cooler", build: aBuild(), fires: false },
+  { rule: "CUSTOM_LOOP_UNVERIFIABLE", name: "custom loop",
+    build: aBuild({ cooler: aCooler({ type: "custom" }) }), fires: true },
+
+  { rule: "STORAGE_UNDERSIZED", name: "2TB", build: aBuild(), fires: false },
+  { rule: "STORAGE_UNDERSIZED", name: "256GB total",
+    build: aBuild({ storage: [aStorage({ capacityGb: 256 })] }), fires: true },
+
+  { rule: "UPGRADE_PATH_LIMITED", name: "current platform", build: aBuild(), fires: false },
+  { rule: "UPGRADE_PATH_LIMITED", name: "end-of-life socket",
+    build: aBuild({ cpu: aCpu({ socket: "AM4" }), motherboard: aMotherboard({ socket: "AM4" }) }), fires: true },
+];
+
+describe.each(CASES)("$rule: $name", ({ rule, build, fires }) => {
+  it(fires ? "fires" : "passes", () => {
+    expect(evaluateRule(build, byId(rule))).toHaveLength(fires ? 1 : 0);
+  });
+});
+
+describe("advisory rule quality", () => {
+  it("never emits BLOCKER or WARNING", () => {
+    expect(ADVISORY_RULES.every((r) => r.severity === "INFO" || r.severity === "OPTIMIZATION")).toBe(true);
+  });
+
+  it("explains consequences in plain language, with no jargon in the title", () => {
+    const jargon = /PCIe|VRM|DIMM|chipset|bifurcation|TDP/i;
+    for (const rule of ADVISORY_RULES) {
+      const build = aBuild({ memory: [aMemory({ moduleCount: 3 })], cooler: aCooler({ type: "custom" }) });
+      for (const finding of evaluateRule(build, rule)) {
+        expect(finding.title, `${rule.id} title uses jargon`).not.toMatch(jargon);
+      }
+    }
+  });
+});
+```
+
+That last test enforces PRD §9.3 mechanically: technical vocabulary belongs in `detail`, never in the headline a first-time builder reads first.
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+```bash
+pnpm vitest run packages/engine/src/rules/advisory.test.ts
+```
+Expected: FAIL — `Failed to resolve import "./advisory.js"`.
+
+- [ ] **Step 3: Write the implementation**
+
+`packages/engine/src/rules/advisory.ts`:
+```ts
+import { m2DriveCount } from "../build.js";
+import { estimateLoad } from "../power.js";
+import type { Build, Rule, RuleResult } from "../types.js";
+
+/** Sockets no longer receiving new processors. Reviewed each generation. */
+const EOL_SOCKETS = ["AM4", "LGA1700", "LGA1200"];
+/** Chipsets that cannot overclock the processor. */
+const NO_OC_CHIPSETS = ["A620", "A520", "B550", "H610", "H510", "B760", "H770"];
+
+function totalModules(build: Build): number {
+  return build.memory.reduce((n, k) => n + k.specs.moduleCount, 0);
+}
+
+function info(
+  id: string,
+  requires: Rule["requires"],
+  reads: Rule["reads"],
+  evaluate: (build: Build) => RuleResult | null,
+  severity: Rule["severity"] = "INFO",
+): Rule {
+  return { id, severity, requires, reads, evaluate };
+}
+
+export const ADVISORY_RULES: Rule[] = [
+  info("MEM_ASYMMETRIC_POPULATION", ["memory", "cpu"],
+    [{ category: "memory", field: "moduleCount" }, { category: "cpu", field: "memoryChannels" }],
+    (build) => {
+      const modules = totalModules(build);
+      const channels = build.cpu!.specs.memoryChannels;
+      if (modules <= 1 || modules % channels === 0) return null;
+      return {
+        title: "Some of your memory will run slower than the rest",
+        detail:
+          `You have ${modules} sticks on a processor that works in groups of ${channels}. ` +
+          `This works — it is not a fault — but the memory runs in a mixed mode and is a ` +
+          `little slower than an even number of sticks would be.`,
+        parts: build.memory.map((k) => k.partId),
+        fixes: [{ kind: "swap", category: "memory", description: `Use ${channels} or ${channels * 2} sticks` }],
+      };
+    }),
+
+  info("MEM_SINGLE_CHANNEL", ["memory", "cpu"],
+    [{ category: "memory", field: "moduleCount" }, { category: "cpu", field: "memoryChannels" }],
+    (build) => {
+      if (totalModules(build) !== 1 || build.cpu!.specs.memoryChannels < 2) return null;
+      return {
+        title: "A second stick of memory would noticeably improve performance",
+        detail:
+          `With one stick, memory runs at half its potential speed. Two smaller sticks ` +
+          `beat one large one — in games this is often worth 10–20% on its own.`,
+        parts: build.memory.map((k) => k.partId),
+        fixes: [{ kind: "swap", category: "memory", description: "Choose a 2-stick kit" }],
+      };
+    }),
+
+  info("M2_GEN_DOWNGRADE", ["storage", "motherboard"],
+    [{ category: "storage", field: "interface" }, { category: "motherboard", field: "m2Slots" }],
+    (build) => {
+      const slot = build.motherboard!.specs.m2Slots[0];
+      const drive = build.storage.find((d) => d.specs.interface.startsWith("PCIe"));
+      if (slot === undefined || drive === undefined) return null;
+      const driveGen = Number(drive.specs.interface.match(/PCIe (\d)/)?.[1] ?? 0);
+      if (driveGen <= slot.pcieGen) return null;
+      return {
+        title: "This drive will run slower than its advertised speed",
+        detail:
+          `The ${drive.name} is a newer generation than this motherboard's slot supports, ` +
+          `so it runs at about half its rated speed. In everyday use the difference is ` +
+          `almost impossible to notice — this only matters for large file transfers.`,
+        parts: [drive.partId, build.motherboard!.partId],
+        fixes: [],
+      };
+    }),
+
+  info("GPU_GEN_DOWNGRADE", ["gpu", "motherboard"],
+    [{ category: "gpu", field: "pcieInterface" }, { category: "motherboard", field: "pcieSlots" }],
+    (build) => {
+      const slot = build.motherboard!.specs.pcieSlots.find((s) => s.physical === "x16");
+      const gpu = build.gpu!;
+      const gpuGen = Number(gpu.specs.pcieInterface.match(/PCIe (\d)/)?.[1] ?? 0);
+      if (slot === undefined || gpuGen <= slot.gen) return null;
+      return {
+        title: "This graphics card connects at a slower speed than it supports",
+        detail:
+          `The ${gpu.name} supports a newer connection than this motherboard offers. ` +
+          `Real-world impact is typically 1–3% — not worth changing parts over.`,
+        parts: [gpu.partId, build.motherboard!.partId],
+        fixes: [],
+      };
+    }),
+
+  info("CHIPSET_NO_CPU_OC", ["cpu", "motherboard"],
+    [{ category: "cpu", field: "unlocked" }, { category: "motherboard", field: "chipset" }],
+    (build) => {
+      const cpu = build.cpu!;
+      const mb = build.motherboard!;
+      if (!cpu.specs.unlocked) return null;
+      if (!NO_OC_CHIPSETS.some((c) => mb.specs.chipset.startsWith(c))) return null;
+      return {
+        title: "You're paying for overclocking you can't use",
+        detail:
+          `The ${cpu.name} can be overclocked, but the ${mb.name} doesn't support it. ` +
+          `The build works perfectly — you just can't push the processor beyond its ` +
+          `standard speeds. A locked processor would cost less for the same result.`,
+        parts: [cpu.partId, mb.partId],
+        fixes: [{ kind: "swap", category: "motherboard", description: "Choose a board that supports overclocking" }],
+      };
+    }),
+
+  info("NO_WIFI", ["motherboard"], [{ category: "motherboard", field: "wifiStandard" }],
+    (build) => {
+      const mb = build.motherboard!;
+      if (mb.specs.wifiStandard !== null) return null;
+      return {
+        title: "This motherboard has no Wi-Fi",
+        detail: `The ${mb.name} needs a wired network connection. A USB adapter or PCIe card can add Wi-Fi later.`,
+        parts: [mb.partId],
+        fixes: [{ kind: "swap", category: "motherboard", description: "Choose a board with built-in Wi-Fi" }],
+      };
+    }),
+
+  info("INCLUDED_COOLER", ["cpu", "cooler"],
+    [{ category: "cpu", field: "includedCooler" }],
+    (build) => {
+      const cpu = build.cpu!;
+      if (!cpu.specs.includedCooler) return null;
+      return {
+        title: "Your processor already comes with a cooler",
+        detail:
+          `The ${cpu.name} includes one in the box. The separate cooler you've chosen will ` +
+          `be quieter and cooler, but it isn't required — this is money you could save.`,
+        parts: [cpu.partId, build.cooler!.partId],
+        fixes: [{ kind: "remove", category: "cooler", description: "Use the included cooler instead" }],
+      };
+    }),
+
+  info("NO_INCLUDED_FANS", ["case"], [{ category: "case", field: "includedFans" }],
+    (build) => {
+      const pcCase = build.case!;
+      if (pcCase.specs.includedFans > 0) return null;
+      return {
+        title: "This case doesn't come with any fans",
+        detail: `The ${pcCase.name} ships empty. You'll need to buy at least two fans separately for airflow.`,
+        parts: [pcCase.partId],
+        fixes: [],
+      };
+    }),
+
+  info("CASE_AIRFLOW_RESTRICTED", ["case", "gpu"],
+    [{ category: "case", field: "frontPanelMaterial" }, { category: "gpu", field: "tbpW" }],
+    (build) => {
+      const pcCase = build.case!;
+      if (pcCase.specs.frontPanelMaterial === "Mesh") return null;
+      const { loadW } = estimateLoad(build);
+      if (loadW < 400) return null;
+      return {
+        title: "This case may struggle to keep a powerful build cool",
+        detail:
+          `The ${pcCase.name} has a solid front panel, which restricts airflow, and this ` +
+          `build produces around ${loadW}W of heat. Expect higher temperatures and louder ` +
+          `fans than a mesh-front case would give.`,
+        parts: [pcCase.partId],
+        fixes: [{ kind: "swap", category: "case", description: "Choose a case with a mesh front panel" }],
+      };
+    }),
+
+  info("CUSTOM_LOOP_UNVERIFIABLE", ["cooler"], [{ category: "cooler", field: "type" }],
+    (build) => {
+      const cooler = build.cooler!;
+      if (cooler.specs.type !== "custom") return null;
+      return {
+        title: "We can't check custom water cooling for you",
+        detail:
+          `Custom loops are assembled from individual parts we don't track, so none of our ` +
+          `cooling or clearance checks apply to this build. Everything else is still checked.`,
+        parts: [cooler.partId],
+        fixes: [],
+      };
+    }),
+
+  info("STORAGE_UNDERSIZED", ["storage"], [{ category: "storage", field: "capacityGb" }],
+    (build) => {
+      const total = build.storage.reduce((n, d) => n + d.specs.capacityGb, 0);
+      if (total >= 1000) return null;
+      return {
+        title: "This much storage fills up fast",
+        detail:
+          `${total}GB total. Windows and a few modern games take most of that — many single ` +
+          `games are over 100GB now. 1TB is the practical minimum for a gaming PC.`,
+        parts: build.storage.map((d) => d.partId),
+        fixes: [{ kind: "swap", category: "storage", description: "Choose at least 1TB", constraints: { capacityGb: { gte: 1000 } } }],
+      };
+    }, "OPTIMIZATION"),
+
+  info("UPGRADE_PATH_LIMITED", ["cpu", "motherboard"],
+    [{ category: "cpu", field: "socket" }],
+    (build) => {
+      const cpu = build.cpu!;
+      if (!EOL_SOCKETS.includes(cpu.specs.socket)) return null;
+      return {
+        title: "This platform won't get newer processors",
+        detail:
+          `${cpu.specs.socket} has been replaced, so upgrading the processor later means ` +
+          `replacing the motherboard and memory too. That's fine if you don't plan to — ` +
+          `these parts are often much better value now.`,
+        parts: [cpu.partId, build.motherboard!.partId],
+        fixes: [],
+      };
+    }, "OPTIMIZATION"),
+];
+```
+
+`EOL_SOCKETS` and `NO_OC_CHIPSETS` are hardcoded lists that go stale. That is acceptable for INFO-severity rules and would not be for a BLOCKER — the cost of being wrong is a slightly-off hint, not a rejected build. Review them each hardware generation.
+
+- [ ] **Step 4: Add the two case fields**
+
+`case.frontPanelMaterial` — `enumOf(["Mesh","Tempered glass","Steel","Acrylic"])`, not a blocker field. Add to P1's case definition and PRD Appendix A. Add `frontPanelMaterial: "Mesh"` to `aCase`.
+
+- [ ] **Step 5: Register, run, commit**
+
+```ts
+export const ALL_RULES: Rule[] = [
+  ...PLATFORM_RULES, ...CLEARANCE_RULES, ...POWER_RULES, ...STORAGE_RULES,
+  ...ELECTRICAL_RULES, ...LAYOUT_RULES, ...ADVISORY_RULES,
+];
+```
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test
+git commit -m "feat(engine): add advisory rules"
+```
+
+---
+
+## Task 12: Golden corpus, property tests, and bundle budget
+
+**Files:**
+- Create: `packages/engine/src/testing/corpus.ts`
+- Test: `packages/engine/src/corpus.test.ts`, `packages/engine/src/properties.test.ts`, `packages/engine/src/size.test.ts`
+
+**Interfaces:**
+- Consumes: everything
+- Produces: `CORPUS: CorpusCase[]`
+
+This is the task that keeps the other eleven honest. Rules will be edited for years; the corpus is what proves an edit didn't break a neighbour.
+
+- [ ] **Step 1: Define the corpus format and write the runner test**
+
+`packages/engine/src/testing/corpus.ts`:
+```ts
+import type { Build } from "../types.js";
+
+export interface CorpusCase {
+  name: string;
+  /** Why this build is in the corpus — a real failure, not a synthetic one. */
+  rationale: string;
+  build: Build;
+  /** Rule IDs that MUST fire. Exact set — extras are failures too. */
+  expect: string[];
+}
+
+export const CORPUS: CorpusCase[] = [ /* 50 cases, see Step 3 */ ];
+```
+
+`packages/engine/src/corpus.test.ts`:
+```ts
+import { describe, expect, it } from "vitest";
+import { evaluate } from "./runner.js";
+import { CORPUS } from "./testing/corpus.js";
+
+describe("golden corpus", () => {
+  it("has at least 50 cases, half of them valid builds", () => {
+    expect(CORPUS.length).toBeGreaterThanOrEqual(50);
+    expect(CORPUS.filter((c) => c.expect.length === 0).length).toBeGreaterThanOrEqual(25);
+  });
+
+  it.each(CORPUS)("$name", ({ build, expect: expected }) => {
+    const actual = evaluate(build)
+      .filter((f) => f.severity === "BLOCKER" || f.severity === "WARNING")
+      .map((f) => f.ruleId)
+      .sort();
+    expect(actual).toEqual([...expected].sort());
+  });
+
+  it("produces no BLOCKER on any build marked valid", () => {
+    for (const c of CORPUS.filter((c) => c.expect.length === 0)) {
+      const blockers = evaluate(c.build).filter((f) => f.severity === "BLOCKER");
+      expect(blockers, `${c.name} produced a false blocker`).toEqual([]);
+    }
+  });
+});
+```
+
+Asserting the **exact set** rather than "contains" is deliberate. A rule that starts firing where it shouldn't is a false positive, and a `toContain` assertion would never catch it.
+
+- [ ] **Step 2: Run it to verify it fails**
+
+```bash
+pnpm vitest run packages/engine/src/corpus.test.ts
+```
+Expected: FAIL on the length assertion — the corpus is empty.
+
+- [ ] **Step 3: Build the 50 cases**
+
+**25 valid builds** spanning: AM5 and LGA1851; ITX, mATX and ATX; air and AIO cooling; iGPU-only and discrete; single and multi-drive; budget through high-end.
+
+**25 faulted builds**, one fault each, drawn from real failures rather than invented ones:
+
+| Must include | Because |
+|---|---|
+| A build that only `CASE_LAYOUT_FEASIBILITY` catches | It is the whole reason Task 10 exists |
+| Mixed M.2 lengths on a board with asymmetric slot support | Flagged in Task 8 — wrong slot assignment produces a wrong `M2_DISABLES_SATA` warning |
+| A 2280 SATA drive in an NVMe-only slot | A15 |
+| Three DIMMs on a dual-channel CPU, expecting **no** blocker | A5 — the regression guard for the deleted false blocker |
+| A CPU-only partial build, expecting **no** findings | A3 |
+| A build where the unverified part is second in a list | A1 — the confidence bug |
+| Exact-fit boundaries: 170mm cooler in 170mm case, PSU at exactly estimated load | Off-by-one in a clearance rule is a false blocker |
+| An SFX PSU in an ATX case, expecting **no** blocker | A10 |
+
+Each case carries a `rationale`. A corpus case without a stated reason is a case nobody can safely change later.
+
+- [ ] **Step 4: Property tests**
+
+`packages/engine/src/properties.test.ts`:
+```ts
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { evaluate } from "./runner.js";
+import { ALL_RULES } from "./rules/index.js";
+import { arbitraryBuild } from "./testing/arbitrary.js";
+
+describe("engine properties", () => {
+  it("never throws on any build", () => {
+    fc.assert(fc.property(arbitraryBuild(), (build) => {
+      expect(() => evaluate(build)).not.toThrow();
+    }), { numRuns: 2000 });
+  });
+
+  it("never emits BLOCKER on a field below VERIFIED", () => {
+    fc.assert(fc.property(arbitraryBuild({ confidence: "mixed" }), (build) => {
+      for (const finding of evaluate(build)) {
+        if (finding.severity !== "BLOCKER") continue;
+        const rule = ALL_RULES.find((r) => r.id === finding.ruleId)!;
+        for (const ref of rule.reads) {
+          expect(confidenceOf(build, ref)).toBe("VERIFIED");
+        }
+      }
+    }), { numRuns: 2000 });
+  });
+
+  it("is deterministic", () => {
+    fc.assert(fc.property(arbitraryBuild(), (build) => {
+      expect(evaluate(build)).toEqual(evaluate(build));
+    }));
+  });
+
+  it("emits no findings for an empty build", () => {
+    expect(evaluate({ memory: [], storage: [] })).toEqual([]);
+  });
+});
+```
+
+The second property is the one worth the effort. It tests the confidence invariant across thousands of generated builds rather than the handful a hand-written test covers — and it is exactly the invariant the A1 bug violated silently.
+
+- [ ] **Step 5: Declared-reads audit**
+
+Every rule must declare every field it touches (AGENTS.md §4 invariant 4). Verify by proxy: build a `Build` whose `specs` objects are `Proxy` instances recording property access, run each rule, and compare the recorded set against `reads`.
+
+```ts
+it.each(ALL_RULES)("$id declares every field it reads", (rule) => {
+  const { build, accessed } = recordingBuild();
+  rule.evaluate(build);
+  const declared = new Set(rule.reads.map((r) => `${r.category}.${r.field}`));
+  for (const touched of accessed) {
+    expect(declared.has(touched), `${rule.id} reads ${touched} without declaring it`).toBe(true);
+  }
+});
+```
+
+An undeclared read bypasses confidence gating entirely and fails silently. This test is the only thing that catches it.
+
+- [ ] **Step 6: Bundle budget**
+
+```ts
+it("stays under 15KB gzipped", async () => {
+  const bundle = await build({ entryPoints: ["src/index.ts"], bundle: true, minify: true, write: false, format: "esm" });
+  const gzipped = gzipSync(bundle.outputFiles[0].contents).length;
+  expect(gzipped).toBeLessThan(15 * 1024);
+});
+```
+
+The engine ships to the browser on the builder route, under a 250KB total budget (PRD §16.1). Measure it rather than assuming.
+
+- [ ] **Step 7: Full gate and commit**
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test
+git commit -m "test(engine): add golden corpus, property tests and bundle budget"
+```
+
+---
+
+## Definition of Done
+
+- [ ] All 12 tasks committed
+- [ ] Every rule has pass, fail, and exact-boundary tests
+- [ ] Golden corpus green: 50+ cases, zero false blockers on the 25 valid builds
+- [ ] Property tests green at 2000 runs
+- [ ] Every rule's declared `reads` matches its actual accesses, verified by proxy
+- [ ] Zero runtime dependencies, verified by test
+- [ ] No `Date.now()`, `Math.random()`, or I/O anywhere in the package
+- [ ] Bundle under 15KB gzipped, measured
+- [ ] `docs/interfaces.md` matches the exports
+- [ ] Spec corrections written back to `docs/PRD.md`
