@@ -76,7 +76,7 @@ The tasks below have been corrected in place. This list exists so anyone who rea
 | A14 | `estimateLoad` silently capped recommendations at 1600W, so a 2000W need returned 1600W — an unsafe number presented as a recommendation | 4 |
 | A15 | `M2_FORM_FACTOR` validated length only; 2280 SATA and 2280 NVMe are not interchangeable | 8 |
 | A16 | `dimensionsMm` had no canonical axis definition, so `MB_DIMENSIONS_CASE` could compare the wrong dimension | 6 |
-| A17 | New Task 10: **layout feasibility**. Independent case maxima do not compose | 10 |
+| A17 | New Task 10: **layout feasibility**. Independent case maxima do not compose | 10 ✅ |
 
 ---
 
@@ -3599,4 +3599,454 @@ git commit -m "feat(engine): add firmware, memory-class and electrical rules"
 
 ---
 
-*Tasks 10–12 continue below.*
+## Task 10: Case layout feasibility
+
+**Files:**
+- Create: `packages/engine/src/layout.ts`
+- Create: `packages/engine/src/rules/layout.ts`
+- Modify: `packages/engine/src/rules/index.ts`
+- Test: `packages/engine/src/layout.test.ts`, `packages/engine/src/rules/layout.test.ts`
+
+**Interfaces:**
+- Consumes: `Build`, `Rule`, fixtures
+- Produces:
+  - `type Assignment = { radiatorMount, frontFansUsable, gpuLengthLimitMm, drivesInCages }`
+  - `type Feasibility = { ok: true; assignment: Assignment } | { ok: false; conflicts: Conflict[] }`
+  - `solveLayout(build): Feasibility`
+  - `LAYOUT_RULES: Rule[]` — `CASE_LAYOUT_FEASIBILITY` (BLOCKER), `RADIATOR_VRM_CONFLICT` (WARNING)
+
+### Why this exists
+
+**Every other rule in this engine checks one constraint in isolation, and physical space does not work that way.** A 340mm GPU passes `CLEARANCE_GPU_LENGTH` against a 360mm limit. A 360mm radiator passes `RADIATOR_MOUNT_SUPPORT` because the case has a front mount. Two 3.5" drives pass `DRIVE_BAY_COUNT`. Each rule says yes. But the front radiator occupies the space the 340mm card needs, and the drive cage occupies what's left — so the build reports "all checks passed" and cannot be assembled.
+
+Adversarial review named this **the single most likely way this engine gives a user a wrong verdict that costs them money.** It cannot be fixed by adding rules, because the fault is not in any one constraint. It needs an assignment pass.
+
+`GPU_LENGTH_WITH_FANS` is a partial, hand-rolled version of this: it knows the front-fan case specifically. This task generalises it.
+
+### Scope — deliberately constrained
+
+This is **not** the full per-case-configuration model with named layouts and complete envelopes. That needs data no manufacturer publishes consistently, and PRD §11.4 forbids blocking on data we cannot verify.
+
+| In scope | Out of scope |
+|---|---|
+| Which mount the radiator takes | Named per-case layout configurations |
+| Whether front fans remain usable | 3D volumetric intersection |
+| The GPU length limit that *actually* applies given the radiator's position | Cable routing space |
+| Whether drive cages must be removed, and whether that loses required bays | Riser and vertical-mount geometry |
+| Reporting the binding conflict when no assignment works | Per-fan-position airflow modelling |
+
+- [ ] **Step 1: Write the failing test for the solver**
+
+`packages/engine/src/layout.test.ts`:
+```ts
+import { describe, expect, it } from "vitest";
+import { solveLayout } from "./layout.js";
+import { aBuild, aCase, aCooler, aGpu, aStorage } from "./testing/fixtures.js";
+
+// Fixture case: top mount 240/280/360 @55mm, front mount 240/360 @60mm,
+// maxGpuLengthMm 360, maxGpuLengthWithFrontFanMm 330, 2x 3.5" bays.
+const sata35 = () => aStorage({ interface: "SATA III", formFactor: '3.5"' });
+const aio = (size: number) =>
+  aCooler({ type: "aio", radiatorSizeMm: size, radiatorThicknessMm: 27, fanThicknessMm: 25, heightMm: 0 });
+
+describe("solveLayout", () => {
+  it("prefers a top mount, leaving the front clear for a long card", () => {
+    const result = solveLayout(aBuild({ cooler: aio(360), gpu: aGpu({ lengthMm: 350 }) }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.assignment.radiatorMount).toBe("top");
+    expect(result.assignment.frontFansUsable).toBe(true);
+    expect(result.assignment.gpuLengthLimitMm).toBe(360);
+  });
+
+  it("falls back to the front mount and tightens the GPU limit accordingly", () => {
+    // 420 fits only the front in this fixture — force it by removing top support.
+    const narrowTop = aCase({
+      radiatorSupport: {
+        top: { sizes: [240], maxThicknessMm: 55 },
+        front: { sizes: [240, 360], maxThicknessMm: 60 },
+      },
+    });
+    const result = solveLayout(aBuild({ case: narrowTop, cooler: aio(360), gpu: aGpu({ lengthMm: 320 }) }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.assignment.radiatorMount).toBe("front");
+    expect(result.assignment.gpuLengthLimitMm).toBe(330);
+  });
+
+  // THE case this task exists for. Every individual rule passes.
+  it("reports infeasible when the only radiator mount steals the GPU's space", () => {
+    const frontOnly = aCase({
+      radiatorSupport: { front: { sizes: [360], maxThicknessMm: 60 } },
+    });
+    const build = aBuild({ case: frontOnly, cooler: aio(360), gpu: aGpu({ lengthMm: 350 }) });
+
+    const result = solveLayout(build);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.conflicts[0]?.kind).toBe("gpu_vs_radiator");
+    expect(result.conflicts[0]?.detail).toContain("350");
+    expect(result.conflicts[0]?.detail).toContain("330");
+  });
+
+  it("removes drive cages to make room, and says so", () => {
+    const frontOnly = aCase({
+      radiatorSupport: { front: { sizes: [360], maxThicknessMm: 60 } },
+      cagesBlockFrontRadiator: true,
+    });
+    const result = solveLayout(aBuild({ case: frontOnly, cooler: aio(360), gpu: aGpu({ lengthMm: 300 }), storage: [] }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.assignment.drivesInCages).toBe(0);
+  });
+
+  it("reports infeasible when removing the cages loses bays the build needs", () => {
+    const frontOnly = aCase({
+      radiatorSupport: { front: { sizes: [360], maxThicknessMm: 60 } },
+      cagesBlockFrontRadiator: true,
+    });
+    const build = aBuild({
+      case: frontOnly, cooler: aio(360), gpu: aGpu({ lengthMm: 300 }),
+      storage: [sata35(), sata35()],
+    });
+    const result = solveLayout(build);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.conflicts.some((c) => c.kind === "drives_vs_radiator")).toBe(true);
+  });
+
+  it("is feasible with an air cooler and no radiator at all", () => {
+    expect(solveLayout(aBuild()).ok).toBe(true);
+  });
+
+  it("is feasible for a partial build with no case yet", () => {
+    expect(solveLayout({ memory: [], storage: [] }).ok).toBe(true);
+  });
+
+  it("is deterministic", () => {
+    const build = aBuild({ cooler: aio(360) });
+    expect(solveLayout(build)).toEqual(solveLayout(build));
+  });
+});
+```
+
+The third test is the whole point. Run it against the current engine and every individual rule passes — that build reports "all checks passed" today.
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+```bash
+pnpm vitest run packages/engine/src/layout.test.ts
+```
+Expected: FAIL — `Failed to resolve import "./layout.js"`.
+
+- [ ] **Step 3: Write the solver**
+
+`packages/engine/src/layout.ts`:
+```ts
+import { bayCounts } from "./build.js";
+import type { Build } from "./types.js";
+
+export type MountPosition = "top" | "front" | "side" | "bottom" | "rear";
+
+export interface Assignment {
+  /** Where the radiator goes, or null when there is no radiator. */
+  radiatorMount: MountPosition | null;
+  /** Whether front fan positions remain available after the assignment. */
+  frontFansUsable: boolean;
+  /** The GPU length limit that actually applies given the assignment. */
+  gpuLengthLimitMm: number;
+  /** Drives that can stay in removable cages under this assignment. */
+  drivesInCages: number;
+}
+
+export interface Conflict {
+  kind: "gpu_vs_radiator" | "drives_vs_radiator" | "no_mount";
+  detail: string;
+}
+
+export type Feasibility =
+  | { ok: true; assignment: Assignment }
+  | { ok: false; conflicts: Conflict[] };
+
+/**
+ * Mounts are tried in this order because it is the order that preserves the
+ * most other options. A top-mounted radiator leaves the front clear; a
+ * front-mounted one costs GPU length and possibly the drive cages.
+ */
+const MOUNT_PREFERENCE: MountPosition[] = ["top", "rear", "side", "bottom", "front"];
+
+/**
+ * Assigns space-competing components to actual case positions.
+ *
+ * Every other rule checks one constraint against one case maximum. Those
+ * maxima are independent numbers and do not compose: a card, a radiator and
+ * a drive cage can each satisfy their own limit while no single arrangement
+ * fits all three. This function is the only place that composition is
+ * checked.
+ */
+export function solveLayout(build: Build): Feasibility {
+  const pcCase = build.case;
+  if (pcCase === undefined) {
+    return { ok: true, assignment: { radiatorMount: null, frontFansUsable: true, gpuLengthLimitMm: Number.POSITIVE_INFINITY, drivesInCages: 0 } };
+  }
+
+  const specs = pcCase.specs;
+  const { large } = bayCounts(build);
+  const gpuLength = build.gpu?.specs.lengthMm ?? 0;
+  const cooler = build.cooler;
+
+  const noRadiator: Assignment = {
+    radiatorMount: null,
+    frontFansUsable: true,
+    gpuLengthLimitMm: specs.maxGpuLengthMm,
+    drivesInCages: large,
+  };
+
+  if (cooler === undefined || cooler.specs.type !== "aio") {
+    return { ok: true, assignment: noRadiator };
+  }
+
+  const size = cooler.specs.radiatorSizeMm;
+  const stack = cooler.specs.radiatorThicknessMm + cooler.specs.fanThicknessMm;
+  const conflicts: Conflict[] = [];
+
+  const candidates = MOUNT_PREFERENCE.filter((position) => {
+    const mount = specs.radiatorSupport[position];
+    return mount !== undefined && mount.sizes.includes(size) && stack <= mount.maxThicknessMm;
+  });
+
+  if (candidates.length === 0) {
+    return {
+      ok: false,
+      conflicts: [{
+        kind: "no_mount",
+        detail: `No mount in the ${pcCase.name} takes a ${size}mm radiator ${stack}mm thick.`,
+      }],
+    };
+  }
+
+  for (const position of candidates) {
+    const front = position === "front";
+    const gpuLimit = front ? specs.maxGpuLengthWithFrontFanMm : specs.maxGpuLengthMm;
+
+    if (gpuLength > gpuLimit) {
+      conflicts.push({
+        kind: "gpu_vs_radiator",
+        detail:
+          `With the radiator at the ${position}, the ${pcCase.name} fits a card up to ` +
+          `${gpuLimit}mm, but this one is ${gpuLength}mm.`,
+      });
+      continue;
+    }
+
+    // A front radiator usually needs the removable drive cages out.
+    const cagesRemoved = front && specs.cagesBlockFrontRadiator;
+    const cageCapacity = cagesRemoved ? 0 : specs.bays35;
+    if (large > cageCapacity) {
+      conflicts.push({
+        kind: "drives_vs_radiator",
+        detail:
+          `Mounting the radiator at the ${position} means removing the drive cages, ` +
+          `leaving room for ${cageCapacity} 3.5" drives — this build has ${large}.`,
+      });
+      continue;
+    }
+
+    return {
+      ok: true,
+      assignment: {
+        radiatorMount: position,
+        frontFansUsable: !front,
+        gpuLengthLimitMm: gpuLimit,
+        drivesInCages: cagesRemoved ? 0 : large,
+      },
+    };
+  }
+
+  return { ok: false, conflicts };
+}
+```
+
+Two properties worth naming. The mount preference order is **fixed, not searched** — that keeps the function deterministic and its output explainable, which matters because P7 renders the assignment to the user. And a failed candidate records a conflict rather than returning immediately, so when nothing works the user sees *why each option failed*, not just that it did.
+
+- [ ] **Step 4: Write the failing rule test**
+
+`packages/engine/src/rules/layout.test.ts`:
+```ts
+import { describe, expect, it } from "vitest";
+import { evaluateRule } from "../runner.js";
+import { aBuild, aCase, aCooler, aGpu, aMemory } from "../testing/fixtures.js";
+import type { Rule } from "../types.js";
+import { LAYOUT_RULES } from "./layout.js";
+
+function byId(id: string): Rule {
+  const rule = LAYOUT_RULES.find((r) => r.id === id);
+  if (!rule) throw new Error(`no rule ${id}`);
+  return rule;
+}
+
+const aio = (size: number) =>
+  aCooler({ type: "aio", radiatorSizeMm: size, radiatorThicknessMm: 27, fanThicknessMm: 25, heightMm: 0 });
+
+describe("CASE_LAYOUT_FEASIBILITY", () => {
+  it("passes a build that has a valid arrangement", () => {
+    expect(evaluateRule(aBuild({ cooler: aio(360) }), byId("CASE_LAYOUT_FEASIBILITY"))).toEqual([]);
+  });
+
+  it("blocks the build where every rule passes but nothing fits together", () => {
+    const frontOnly = aCase({ radiatorSupport: { front: { sizes: [360], maxThicknessMm: 60 } } });
+    const build = aBuild({ case: frontOnly, cooler: aio(360), gpu: aGpu({ lengthMm: 350 }) });
+    const [finding] = evaluateRule(build, byId("CASE_LAYOUT_FEASIBILITY"));
+    expect(finding?.severity).toBe("BLOCKER");
+    expect(finding?.detail).toContain("350");
+  });
+
+  it("stays silent when RADIATOR_MOUNT_SUPPORT owns the fault", () => {
+    expect(byId("CASE_LAYOUT_FEASIBILITY").supersededBy).toContain("RADIATOR_MOUNT_SUPPORT");
+  });
+
+  it("runs only on a complete build", () => {
+    expect(byId("CASE_LAYOUT_FEASIBILITY").phase).toBe("on_complete");
+  });
+});
+
+describe("RADIATOR_VRM_CONFLICT", () => {
+  it("warns when a top radiator meets tall memory", () => {
+    const build = aBuild({ cooler: aio(360), memory: [aMemory({ heightMm: 48 })] });
+    expect(evaluateRule(build, byId("RADIATOR_VRM_CONFLICT"))).toHaveLength(1);
+  });
+
+  it("is quiet with low-profile memory", () => {
+    const build = aBuild({ cooler: aio(360), memory: [aMemory({ heightMm: 32 })] });
+    expect(evaluateRule(build, byId("RADIATOR_VRM_CONFLICT"))).toEqual([]);
+  });
+
+  it("is quiet when the radiator is not on top", () => {
+    const frontOnly = aCase({ radiatorSupport: { front: { sizes: [360], maxThicknessMm: 60 } } });
+    const build = aBuild({ case: frontOnly, cooler: aio(360), gpu: aGpu({ lengthMm: 300 }), memory: [aMemory({ heightMm: 48 })] });
+    expect(evaluateRule(build, byId("RADIATOR_VRM_CONFLICT"))).toEqual([]);
+  });
+});
+```
+
+`RADIATOR_VRM_CONFLICT` is only answerable once the mount is known, which is why it lives here rather than in Task 6. It was deferred out of Task 9 for the same reason.
+
+- [ ] **Step 5: Write the rules**
+
+`packages/engine/src/rules/layout.ts`:
+```ts
+import { solveLayout } from "../layout.js";
+import type { Rule } from "../types.js";
+
+const CASE_LAYOUT_FEASIBILITY: Rule = {
+  id: "CASE_LAYOUT_FEASIBILITY",
+  severity: "BLOCKER",
+  requires: ["case"],
+  phase: "on_complete",
+  supersededBy: ["RADIATOR_MOUNT_SUPPORT", "CLEARANCE_GPU_LENGTH", "RADIATOR_THICKNESS"],
+  reads: [
+    { category: "case", field: "radiatorSupport" },
+    { category: "case", field: "maxGpuLengthMm" },
+    { category: "case", field: "maxGpuLengthWithFrontFanMm" },
+    { category: "case", field: "bays35" },
+    { category: "case", field: "cagesBlockFrontRadiator" },
+    { category: "gpu", field: "lengthMm" },
+    { category: "cooler", field: "radiatorSizeMm" },
+    { category: "cooler", field: "radiatorThicknessMm" },
+    { category: "cooler", field: "fanThicknessMm" },
+    { category: "storage", field: "formFactor" },
+  ],
+  evaluate: (build) => {
+    const result = solveLayout(build);
+    if (result.ok) return null;
+    const pcCase = build.case!;
+    return {
+      title: "These parts each fit, but not all at the same time",
+      detail:
+        `Individually every part is within the ${pcCase.name}'s limits, but there is no ` +
+        `arrangement that accommodates them together. ` +
+        result.conflicts.map((c) => c.detail).join(" "),
+      parts: [
+        pcCase.partId,
+        ...(build.gpu ? [build.gpu.partId] : []),
+        ...(build.cooler ? [build.cooler.partId] : []),
+      ],
+      fixes: [
+        { kind: "swap", category: "case", description: "Choose a larger case" },
+        { kind: "swap", category: "cooler", description: "Choose a smaller radiator, or an air cooler" },
+        { kind: "swap", category: "gpu", description: "Choose a shorter graphics card" },
+      ],
+    };
+  },
+};
+
+const RADIATOR_VRM_CONFLICT: Rule = {
+  id: "RADIATOR_VRM_CONFLICT",
+  severity: "WARNING",
+  requires: ["cooler", "case", "memory"],
+  reads: [
+    { category: "cooler", field: "radiatorSizeMm" },
+    { category: "case", field: "radiatorSupport" },
+    { category: "memory", field: "heightMm" },
+  ],
+  evaluate: (build) => {
+    const result = solveLayout(build);
+    if (!result.ok || result.assignment.radiatorMount !== "top") return null;
+
+    const tallest = build.memory.reduce(
+      (max, kit) => (kit.specs.heightMm > max.specs.heightMm ? kit : max),
+      build.memory[0]!,
+    );
+    if (tallest.specs.heightMm <= 44) return null;
+
+    return {
+      title: "A top-mounted radiator may not clear your memory",
+      detail:
+        `The ${tallest.name} is ${tallest.specs.heightMm}mm tall. Top-mounted radiators ` +
+        `overhang the memory slots on many boards, and tall heat spreaders can foul them. ` +
+        `Low-profile memory avoids the problem entirely.`,
+      parts: [tallest.partId, build.cooler!.partId],
+      fixes: [{
+        kind: "swap", category: "memory",
+        description: "Choose memory under 44mm tall",
+        constraints: { heightMm: { lte: 44 } },
+      }],
+    };
+  },
+};
+
+export const LAYOUT_RULES: Rule[] = [CASE_LAYOUT_FEASIBILITY, RADIATOR_VRM_CONFLICT];
+```
+
+`CASE_LAYOUT_FEASIBILITY` is superseded by the three single-constraint rules on purpose. If the card simply doesn't fit the case at all, `CLEARANCE_GPU_LENGTH` gives the clearer message. This rule should speak only when each part is individually fine — which is exactly the case nothing else catches.
+
+- [ ] **Step 6: Add the required case field to P1**
+
+`case.cagesBlockFrontRadiator` — `bool`, `blocker: true`. Add to P1's case definition, its coverage test, and PRD Appendix A.
+
+Description for the tooltip: *"Whether the drive cages must be removed to fit a front radiator."*
+
+- [ ] **Step 7: Register and run**
+
+```ts
+export const ALL_RULES: Rule[] = [
+  ...PLATFORM_RULES, ...CLEARANCE_RULES, ...POWER_RULES,
+  ...STORAGE_RULES, ...ELECTRICAL_RULES, ...LAYOUT_RULES,
+];
+```
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test
+```
+Expected: PASS.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add packages/engine/src
+git commit -m "feat(engine): add case layout feasibility solver"
+```
+
+---
+
+*Tasks 11–12 continue below.*

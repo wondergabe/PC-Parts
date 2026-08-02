@@ -1276,6 +1276,7 @@ const REQUIRED_BLOCKER_FIELDS: Record<string, string[]> = {
     "max_gpu_thickness_slots", "max_cooler_height_mm", "max_psu_length_mm",
     "max_motherboard_width_mm",
     "psu_form_factor_support", "radiator_support", "bays_25", "bays_35", "lighting_connector",
+    "cages_block_front_radiator",
     "front_io", "expansion_slots",
   ],
   cooler: [
@@ -1644,6 +1645,12 @@ export const pcCase = defineCategory({
       description: "How many cards can be installed at the back of the case.",
       unit: "slots",
       group: "Compatibility",
+      blocker: true,
+    }),
+    cagesBlockFrontRadiator: bool({
+      label: "Drive cages block front radiator",
+      description: "Whether the drive cages must be removed to fit a radiator at the front.",
+      group: "Cooling",
       blocker: true,
     }),
     fanMounts: json({

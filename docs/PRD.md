@@ -1056,7 +1056,7 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 `wattage`**B** · `efficiency_rating` · `atx_version`**B** · `form_factor`**B** · `length_mm`**B** · `modularity` · `connectors`**B** *(eps8, pcie8, 12v_2x6, sata, molex counts)* · `fanless_mode` · `warranty_years` · `oem_platform` · `protections[]`
 
 ### Case
-`motherboard_support[]`**B** · `max_gpu_length_mm`**B** · `max_gpu_length_with_front_fan_mm`**B** · `max_gpu_thickness_slots`**B** · `max_motherboard_width_mm`**B** · `max_cooler_height_mm`**B** · `max_psu_length_mm`**B** · `psu_form_factor_support[]`**B** · `radiator_support`**B** *(per mount: sizes[], max_thickness_mm)* · `bays_25`**B** · `bays_35`**B** · `fan_mounts` *(per position: size, count)* · `included_fans` · `front_io`**B** · `expansion_slots`**B** · `dimensions_mm` · `volume_liters` · `side_panel_material` · `lighting_connector`**B** *(argb_5v/rgb_12v, nullable — the two connectors physically fit each other and mixing them destroys the devices)* · `side_panel_clearance_mm` *(nullable; power-cable bend room)* · `vertical_gpu_support`
+`motherboard_support[]`**B** · `max_gpu_length_mm`**B** · `max_gpu_length_with_front_fan_mm`**B** · `max_gpu_thickness_slots`**B** · `max_motherboard_width_mm`**B** · `max_cooler_height_mm`**B** · `max_psu_length_mm`**B** · `psu_form_factor_support[]`**B** · `radiator_support`**B** *(per mount: sizes[], max_thickness_mm)* · `cages_block_front_radiator`**B** *(whether drive cages must come out for a front radiator)* · `bays_25`**B** · `bays_35`**B** · `fan_mounts` *(per position: size, count)* · `included_fans` · `front_io`**B** · `expansion_slots`**B** · `dimensions_mm` · `volume_liters` · `side_panel_material` · `lighting_connector`**B** *(argb_5v/rgb_12v, nullable — the two connectors physically fit each other and mixing them destroys the devices)* · `side_panel_clearance_mm` *(nullable; power-cable bend room)* · `vertical_gpu_support`
 
 ### CPU Cooler
 `type`**B** *(air / aio / custom)* · `height_mm`**B** · `socket_support[]`**B** · `tdp_rating_w` · `radiator_size_mm`**B** · `radiator_thickness_mm`**B** · `fan_thickness_mm`**B** · `ram_clearance_mm`**B** · `ram_clearance_height_limit_mm`**B** · `offset_design` · `noise_dba` · `fan_count` · `fan_size_mm` · `backplate_required`
@@ -1094,6 +1094,7 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 | `CASE_EXPANSION_SLOTS` | Total expansion cards must not exceed case slots |
 | `PSU_SATA_CONNECTORS` | PSU SATA connectors must meet device count |
 | `MB_DIMENSIONS_CASE` | Motherboard physical dimensions must fit case standoffs (E-ATX variance) |
+| `CASE_LAYOUT_FEASIBILITY` | **E11.** There must exist one arrangement accommodating the radiator, graphics card and drive cages *simultaneously*. Every other case rule checks one maximum in isolation, and independent maxima do not compose |
 | `M2_HEATSINK_CLEARANCE` | M.2 heatsink height must not conflict with GPU or cooler position |
 | `COOLER_TYPE_CASE` | Custom loop components must be mountable in the case |
 | `PSU_12VHPWR_NATIVE` | GPUs requiring 12V-2x6 must have a native connector or a manufacturer-supplied adapter |
@@ -1119,7 +1120,7 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 | `FAN_HEADER_SHORTAGE` | More fans than available headers; a hub or splitter is needed |
 | `ARGB_HEADER_SHORTAGE` | More ARGB devices than headers |
 | `GPU_SIDE_PANEL_CLEARANCE` | GPU height may conflict with side panel or cable routing |
-| `RADIATOR_VRM_CONFLICT` | Top-mounted radiator may conflict with tall VRM heatsinks or memory |
+| `RADIATOR_VRM_CONFLICT` | Top-mounted radiator may conflict with tall memory. Only answerable once the layout solver has chosen a mount |
 | `PSU_OVERSIZED` | PSU is more than 2.5× estimated load — money spent on unusable capacity |
 | `MONITOR_PORT_MISMATCH` | Display requirements exceed the GPU's output ports or bandwidth *(Phase 2)* |
 
