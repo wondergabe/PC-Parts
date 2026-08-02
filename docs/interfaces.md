@@ -48,7 +48,7 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | Symbol | Signature | Task | Status | Consumed by |
 |---|---|---|---|---|
 | `Severity` | `"BLOCKER" \| "WARNING" \| "INFO" \| "OPTIMIZATION"` | P2.1 | planned | P6, P7, P8 |
-| `PartOf<S>` | `{ partId, name, specs: S, confidence }` | P2.1 | planned | P7, P8 |
+| `PartOf<S>` | `{ partId, mpn, name, specs: S, confidence }` | P2.1 | planned | P7, P8 |
 | `Build` | slot record; `memory`/`storage` are arrays | P2.1 | planned | **P7, P8, P9** |
 | `Fix` | `{ kind, category, description, constraints? }` | P2.1 | planned | P7 one-click fixes |
 | `FieldRef` | `{ category, field }` | P2.1 | planned | P2 rules |
@@ -67,7 +67,7 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `estimateLoad` | `(build) => PowerEstimate` | P2.4 | planned | P2.7, P7, P8 |
 | `fanCount` | `(build) => number` | P2.4 | planned | P2.8 |
 | `STANDARD_WATTAGES` | `readonly number[]` | P2.4 | planned | P8 |
-| `PLATFORM_RULES`, `CLEARANCE_RULES`, `POWER_RULES`, `STORAGE_RULES`, `ADVISORY_RULES` | `Rule[]` | P2.5–2.9 | planned | P2.3 |
+| `PLATFORM_RULES`, `CLEARANCE_RULES`, `POWER_RULES`, `STORAGE_RULES`, `ELECTRICAL_RULES`, `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.5–2.11 | planned | P2.3 |
 
 ## `@anvil/solver` — owned by P8
 

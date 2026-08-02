@@ -210,6 +210,12 @@ export type CategoryId =
 /** One selected part, with per-field provenance for confidence gating. */
 export interface PartOf<S> {
   partId: string;
+  /**
+   * Manufacturer part number. Lives on the `parts` table, not in any
+   * category's spec fields, so it is carried here rather than in `specs`.
+   * CPU_BOARD_FIRMWARE_SUPPORT matches board support lists against it.
+   */
+  mpn: string;
   name: string;
   specs: S;
   confidence: Partial<Record<keyof S & string, Confidence>>;
@@ -534,7 +540,13 @@ function nextId(prefix: string): string {
 function verified<S extends object>(prefix: string, specs: S): PartOf<S> {
   const confidence: Record<string, Confidence> = {};
   for (const key of Object.keys(specs)) confidence[key] = "VERIFIED";
-  return { partId: nextId(prefix), name: `${prefix} fixture`, specs, confidence: confidence as never };
+  return {
+    partId: nextId(prefix),
+    mpn: `${prefix.toUpperCase()}-MPN`,
+    name: `${prefix} fixture`,
+    specs,
+    confidence: confidence as never,
+  };
 }
 
 /** Downgrades named fields so a test can exercise confidence gating. */
@@ -3131,7 +3143,7 @@ Add these before implementing. Each is a BLOCKER-relevant field and belongs in P
 
 | Category | Field | Type | Why |
 |---|---|---|---|
-| motherboard | `cpuSupport` | `relation()` — `{ cpuMpn, minBiosVersion }` | Which CPUs the board supports and from which BIOS |
+| motherboard | `cpuSupport` | `relation()` — `{ cpuMpn, minBiosVersion }` | Which CPUs the board supports and from which BIOS. Matches against `PartOf.mpn`, which is a part-level identifier, not a spec field |
 | motherboard | `shippedBiosVersion` | `text`, nullable | What is actually on the board in the box. Null means unknown, which downgrades severity rather than assuming the best |
 | memory | `moduleClass` | `enumOf(["UDIMM","CUDIMM","RDIMM","LRDIMM","SODIMM"])` | RDIMM in a consumer board fails memory training. Not expressible via the existing `ecc`/`registered` booleans |
 | cpu | `supportedModuleClasses` | `textArray` | The other half of the same check |
@@ -3303,7 +3315,7 @@ const CPU_BOARD_FIRMWARE_SUPPORT: Rule = {
   evaluate: (build): RuleResult | null => {
     const cpu = build.cpu!;
     const mb = build.motherboard!;
-    const entry = mb.specs.cpuSupport.find((e) => e.cpuMpn === cpu.specs.mpn);
+    const entry = mb.specs.cpuSupport.find((e) => e.cpuMpn === cpu.mpn);
 
     if (entry === undefined) {
       return {
@@ -3555,8 +3567,8 @@ export const ELECTRICAL_RULES: Rule[] = [
 
 - [ ] **Step 4: Update fixtures for the new fields**
 
-Add to `aMotherboard`: `cpuSupport: [{ cpuMpn: "FIXTURE-CPU", minBiosVersion: "1.20" }], shippedBiosVersion: "2.10"`.
-Add to `aCpu`: `mpn: "FIXTURE-CPU", supportedModuleClasses: ["UDIMM", "CUDIMM"]`.
+Add to `aMotherboard`: `cpuSupport: [{ cpuMpn: "CPU-MPN", minBiosVersion: "1.20" }], shippedBiosVersion: "2.10"`.
+Add to `aCpu`: `supportedModuleClasses: ["UDIMM", "CUDIMM"]`. Its `mpn` comes from the `verified()` helper as `CPU-MPN` — **not** a spec field.
 Add to `aMemory`: `moduleClass: "UDIMM"`.
 Add to `aCase`: `lightingConnector: "argb_5v", sidePanelClearanceMm: 45`.
 

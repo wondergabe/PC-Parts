@@ -1038,16 +1038,16 @@ Everything below needs your input before implementation planning. Each carries m
 Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confidence for every catalog part.
 
 ### CPU
-`socket`**B** · `microarchitecture` · `codename` · `p_cores` · `e_cores` · `threads` · `base_clock_mhz` · `boost_clock_mhz` · `tdp_w` · `ppt_w`**B** · `l2_cache_kb` · `l3_cache_kb` · `memory_types[]`**B** · `max_memory_speed_mts` · `memory_channels` · `max_memory_gb`**B** · `ecc_support` · `integrated_graphics`**B** · `pcie_version` · `pcie_lanes` · `included_cooler` · `unlocked` · `lithography_nm`
+`socket`**B** · `microarchitecture` · `codename` · `p_cores` · `e_cores` · `threads` · `base_clock_mhz` · `boost_clock_mhz` · `tdp_w` · `ppt_w`**B** · `l2_cache_kb` · `l3_cache_kb` · `memory_types[]`**B** · `max_memory_speed_mts` · `memory_channels` · `max_memory_gb`**B** · `ecc_support` · `supported_module_classes[]`**B** *(UDIMM/CUDIMM/RDIMM/LRDIMM — server memory is electrically different and will not POST in a desktop)* · `integrated_graphics`**B** · `pcie_version` · `pcie_lanes` · `included_cooler` · `unlocked` · `lithography_nm`
 
 ### GPU
 `chipset` · `vram_gb` · `vram_type` · `vram_bus_bits` · `boost_clock_mhz` · `tbp_w`**B** · `transient_multiplier`**B** · `recommended_psu_w`**B** · `length_mm`**B** · `height_mm`**B** · `thickness_mm` · `slot_width`**B** · `power_connectors[]`**B** *(type + count)* · `outputs[]` *(port type, version, count)* · `pcie_interface` · `fan_count`
 
 ### Motherboard
-`socket`**B** · `chipset`**B** · `form_factor`**B** · `memory_type`**B** · `memory_slots`**B** · `max_memory_gb`**B** · `supported_speeds_mts` · `m2_slots[]`**B** *(child table: key, lengths, **protocols** (nvme/sata — a 2280 SATA drive will not run in an NVMe-only slot), pcie_gen, lane_source, shared_with)* · `sata_ports`**B** · `pcie_slots[]`**B** *(physical_size, electrical_lanes, gen, bifurcation)* · `vrm_phases` · `rear_io` · `internal_headers`**B** *(usb2, usb3, usb_c_front, fan, argb, rgb counts)* · `wifi_standard` · `ethernet_gbps` · `bios_flashback`**B** · `dimensions_mm`**B** *(width = edge along the rear I/O panel; depth = rear panel toward the case front — E-A16)* · `eps_connectors_required`**B** · `display_outputs[]`**B** *(video ports on the back panel; without these an iGPU is unusable)*
+`socket`**B** · `chipset`**B** · `form_factor`**B** · `memory_type`**B** · `memory_slots`**B** · `max_memory_gb`**B** · `supported_speeds_mts` · `m2_slots[]`**B** *(child table: key, lengths, **protocols** (nvme/sata — a 2280 SATA drive will not run in an NVMe-only slot), pcie_gen, lane_source, shared_with)* · `sata_ports`**B** · `pcie_slots[]`**B** *(physical_size, electrical_lanes, gen, bifurcation)* · `vrm_phases` · `rear_io` · `internal_headers`**B** *(usb2, usb3, usb_c_front, fan, argb, rgb counts)* · `wifi_standard` · `ethernet_gbps` · `bios_flashback`**B** · `cpu_support[]`**B** *(child table: cpu_mpn, min_bios_version — matched against the part-level MPN, not a spec field)* · `shipped_bios_version`**B** *(nullable; null must be a confirmed absence, not an unfilled cell)* · `dimensions_mm`**B** *(width = edge along the rear I/O panel; depth = rear panel toward the case front — E-A16)* · `eps_connectors_required`**B** · `display_outputs[]`**B** *(video ports on the back panel; without these an iGPU is unusable)*
 
 ### Memory
-`type`**B** · `speed_mts`**B** · `module_count`**B** · `module_capacity_gb`**B** · `cas_latency` · `timings` · `voltage_v` · `ecc` · `registered` · `height_mm`**B** · `heat_spreader` · `rgb` · `profile_type` *(XMP/EXPO)*
+`type`**B** · `module_class`**B** *(UDIMM/CUDIMM/RDIMM/LRDIMM/SODIMM)* · `speed_mts`**B** · `module_count`**B** · `module_capacity_gb`**B** · `cas_latency` · `timings` · `voltage_v` · `ecc` · `registered` · `height_mm`**B** · `heat_spreader` · `rgb` · `profile_type` *(XMP/EXPO)*
 
 ### Storage
 `interface`**B** *(M.2 PCIe gen×lanes / SATA III / U.2)* · `form_factor`**B** *(2280/2260/22110/2.5"/3.5")* · `capacity_gb` · `nand_type` · `dram_cache` · `seq_read_mbs` · `seq_write_mbs` · `tbw` · `double_sided`**B** · `heatsink_included`**B** · `heatsink_height_mm`**B**
@@ -1056,7 +1056,7 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 `wattage`**B** · `efficiency_rating` · `atx_version`**B** · `form_factor`**B** · `length_mm`**B** · `modularity` · `connectors`**B** *(eps8, pcie8, 12v_2x6, sata, molex counts)* · `fanless_mode` · `warranty_years` · `oem_platform` · `protections[]`
 
 ### Case
-`motherboard_support[]`**B** · `max_gpu_length_mm`**B** · `max_gpu_length_with_front_fan_mm`**B** · `max_gpu_thickness_slots`**B** · `max_motherboard_width_mm`**B** · `max_cooler_height_mm`**B** · `max_psu_length_mm`**B** · `psu_form_factor_support[]`**B** · `radiator_support`**B** *(per mount: sizes[], max_thickness_mm)* · `bays_25`**B** · `bays_35`**B** · `fan_mounts` *(per position: size, count)* · `included_fans` · `front_io`**B** · `expansion_slots`**B** · `dimensions_mm` · `volume_liters` · `side_panel_material` · `vertical_gpu_support`
+`motherboard_support[]`**B** · `max_gpu_length_mm`**B** · `max_gpu_length_with_front_fan_mm`**B** · `max_gpu_thickness_slots`**B** · `max_motherboard_width_mm`**B** · `max_cooler_height_mm`**B** · `max_psu_length_mm`**B** · `psu_form_factor_support[]`**B** · `radiator_support`**B** *(per mount: sizes[], max_thickness_mm)* · `bays_25`**B** · `bays_35`**B** · `fan_mounts` *(per position: size, count)* · `included_fans` · `front_io`**B** · `expansion_slots`**B** · `dimensions_mm` · `volume_liters` · `side_panel_material` · `lighting_connector`**B** *(argb_5v/rgb_12v, nullable — the two connectors physically fit each other and mixing them destroys the devices)* · `side_panel_clearance_mm` *(nullable; power-cable bend room)* · `vertical_gpu_support`
 
 ### CPU Cooler
 `type`**B** *(air / aio / custom)* · `height_mm`**B** · `socket_support[]`**B** · `tdp_rating_w` · `radiator_size_mm`**B** · `radiator_thickness_mm`**B** · `fan_thickness_mm`**B** · `ram_clearance_mm`**B** · `ram_clearance_height_limit_mm`**B** · `offset_design` · `noise_dba` · `fan_count` · `fan_size_mm` · `backplate_required`
@@ -1103,7 +1103,7 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 
 | ID | Rule |
 |---|---|
-| `BIOS_UPDATE_REQUIRED` | CPU may need a BIOS update the board didn't ship with, and the board lacks BIOS Flashback |
+| `CPU_BOARD_FIRMWARE_SUPPORT` | *(replaces `BIOS_UPDATE_REQUIRED`, which was under-severe.)* CPU absent from the board's support list → BLOCKER. Shipped BIOS too old **with** Flashback → WARNING, since the user can recover. Too old **without** Flashback → BLOCKER, since they cannot |
 | `PSU_HEADROOM_LOW` | PSU meets load but has under 25% headroom |
 | `PSU_TRANSIENT_RISK` | GPU with high transient spikes on a non-ATX-3.x PSU with limited margin |
 | `COOLER_TDP_INSUFFICIENT` | Cooler rating is below CPU sustained package power |
@@ -1111,6 +1111,9 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 | `M2_REDUCES_GPU_LANES` | This M.2 slot shares lanes with the primary PCIe x16 slot |
 | `GPU_LENGTH_WITH_FANS` | GPU fits only if front radiator/fans are not installed |
 | `MEM_SPEED_UNSUPPORTED` | Memory speed exceeds officially supported speed; requires XMP/EXPO |
+| `MEMORY_MODULE_CLASS` | **BLOCKER.** Module class (RDIMM/LRDIMM) unsupported by the CPU — memory training fails, no POST |
+| `FRONT_IO_ELECTRICAL_MATCH` | **BLOCKER.** 5V addressable case lighting against a 12V-only board. Connectors fit; the mismatch destroys the devices |
+| `GPU_POWER_CABLE_CLEARANCE` | 12V-2x6 cable bend radius exceeds the case's side-panel clearance |
 | `MEM_4DIMM_HIGH_SPEED` | Four high-speed DDR5 modules commonly fail to run at rated speed |
 | `USB_C_HEADER_MISSING` | Case has front USB-C but the motherboard lacks the header |
 | `FAN_HEADER_SHORTAGE` | More fans than available headers; a hub or splitter is needed |

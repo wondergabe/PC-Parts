@@ -1256,7 +1256,8 @@ import { CATEGORIES } from "./index.js";
 
 /** Every field marked B in PRD Appendix A. */
 const REQUIRED_BLOCKER_FIELDS: Record<string, string[]> = {
-  cpu: ["socket", "ppt_w", "memory_types", "max_memory_gb", "integrated_graphics"],
+  cpu: ["socket", "ppt_w", "memory_types", "max_memory_gb", "integrated_graphics",
+    "supported_module_classes"],
   gpu: [
     "tbp_w", "transient_multiplier", "recommended_psu_w", "length_mm",
     "height_mm", "slot_width", "power_connectors",
@@ -1265,15 +1266,16 @@ const REQUIRED_BLOCKER_FIELDS: Record<string, string[]> = {
     "socket", "chipset", "form_factor", "memory_type", "memory_slots",
     "max_memory_gb", "m2_slots", "sata_ports", "pcie_slots", "internal_headers",
     "bios_flashback", "dimensions_mm", "eps_connectors_required", "display_outputs",
+    "cpu_support", "shipped_bios_version",
   ],
-  memory: ["type", "speed_mts", "module_count", "module_capacity_gb", "height_mm"],
+  memory: ["type", "speed_mts", "module_count", "module_capacity_gb", "height_mm", "module_class"],
   storage: ["interface", "form_factor", "double_sided", "heatsink_included", "heatsink_height_mm"],
   psu: ["wattage", "atx_version", "form_factor", "length_mm", "connectors"],
   case: [
     "motherboard_support", "max_gpu_length_mm", "max_gpu_length_with_front_fan_mm",
     "max_gpu_thickness_slots", "max_cooler_height_mm", "max_psu_length_mm",
     "max_motherboard_width_mm",
-    "psu_form_factor_support", "radiator_support", "bays_25", "bays_35",
+    "psu_form_factor_support", "radiator_support", "bays_25", "bays_35", "lighting_connector",
     "front_io", "expansion_slots",
   ],
   cooler: [
@@ -1454,6 +1456,13 @@ export const cpu = defineCategory({
       label: "Max memory",
       description: "The most memory this CPU can address.",
       unit: "GB",
+      group: "Memory",
+      blocker: true,
+    }),
+    supportedModuleClasses: textArray({
+      label: "Supported memory types",
+      description: "The physical class of memory module this processor accepts. Server memory is electrically different and will not start in a desktop.",
+      values: ["UDIMM", "CUDIMM", "RDIMM", "LRDIMM", "SODIMM"],
       group: "Memory",
       blocker: true,
     }),
@@ -1662,6 +1671,21 @@ export const pcCase = defineCategory({
       values: ["Tempered glass", "Acrylic", "Steel", "Mesh"] as const,
       group: "Physical",
     }),
+    lightingConnector: enumOf({
+      label: "Lighting connector",
+      description: "The type of lighting header this case's fans and strips plug into. 5V and 12V connectors physically fit each other and mixing them destroys the devices.",
+      values: ["argb_5v", "rgb_12v"] as const,
+      group: "Cooling",
+      nullable: true,
+      blocker: true,
+    }),
+    sidePanelClearanceMm: int({
+      label: "Side panel clearance",
+      description: "Space between the graphics card and the side panel. Modern power cables need room to bend.",
+      unit: "mm",
+      group: "Clearance",
+      nullable: true,
+    }),
     verticalGpuSupport: bool({
       label: "Vertical GPU mount",
       description: "Whether the graphics card can be mounted facing the window.",
@@ -1697,6 +1721,8 @@ Field-kind mapping to apply:
 | A decimal measurement (`noise_dba`) | `float` with `unit` |
 
 Export each socket/form-factor/interface enum as a named `as const` array, as `cpu.ts` and `case.ts` do — P2's rules engine imports these to type its predicates, and P3's extraction prompts use them as the closed value set.
+
+**A note on nullable BLOCKER fields.** `shippedBiosVersion` and `lightingConnector` are both nullable and both feed BLOCKER rules. The P3 coverage gate still requires them `VERIFIED` — but `VERIFIED` here means "a human confirmed the value, *or* confirmed the manufacturer does not publish it." Null is a verifiable answer. The rules already handle null by degrading severity, which is only sound if the null is a confirmed absence rather than an unfilled cell.
 
 - [ ] **Step 6: Create the registry**
 
