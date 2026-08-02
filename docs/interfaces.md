@@ -17,7 +17,8 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `IntField`, `FloatField`, `TextField`, `BoolField`, `EnumField<V>`, `JsonField<T>` | interfaces | P1.3 | planned | P2 |
 | `AnyField` | union of the above | P1.3 | planned | P1.4, P1.6, P1.7 |
 | `Confidence` | `"VERIFIED" \| "EXTRACTED" \| "INFERRED"` | P1.3 | planned | P2, P3 |
-| `int`, `float`, `text`, `bool`, `enumOf`, `json` | field builders, `<const O>` generics | P1.3 | planned | all category defs |
+| `int`, `float`, `text`, `bool`, `enumOf`, `json`, `textArray`, `relation` | field builders, `<const O>` generics | P1.3 | planned | all category defs |
+| `TextArrayField`, `RelationField`, `ScalarField` | child-table and native-array field kinds (B1) | P1.3 | planned | P1.6 |
 | `CategoryDef<F>` | `{ id, label, tableName, fields }` | P1.4 | planned | P1.5–P1.7, P3 |
 | `defineCategory` | `<const F>(def: CategoryDef<F>) => CategoryDef<F>` | P1.4 | planned | all category defs |
 | `FieldType<F>` | field → value type | P1.4 | planned | P1.4 |
@@ -25,6 +26,7 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `blockerFields` | `(category: CategoryDef) => string[]` | P1.4 | planned | P2, P3 deploy gate |
 | `toZod` | `(category) => z.ZodObject` | P1.5 | planned | P3, P4 |
 | `toDrizzleTable` | `(category) => PgTable` | P1.6 | planned | P1.9 |
+| `toChildTables` | `(category) => Record<string, PgTable>` | P1.6 | planned | P1.9, P3 |
 | `Facet` | range \| select \| toggle union | P1.7 | planned | **P6** |
 | `toFacets` | `(category) => Facet[]` | P1.7 | planned | P6 |
 | `cpu`, `gpu`, `motherboard`, `memory`, `storage`, `psu`, `pcCase`, `cooler` | `CategoryDef` instances | P1.8 | planned | P2, P3, P6, P8 |
@@ -51,12 +53,15 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `Fix` | `{ kind, category, description, constraints? }` | P2.1 | planned | P7 one-click fixes |
 | `FieldRef` | `{ category, field }` | P2.1 | planned | P2 rules |
 | `Finding` | `{ ruleId, severity, title, detail, parts, fixes, downgradedFrom? }` | P2.1 | planned | **P7, P8, P9** |
-| `Rule`, `RuleResult` | declarative rule contract | P2.1 | planned | P2 rule files |
+| `Rule`, `RuleResult` | declarative rule contract, incl. `supersededBy` and `phase` | P2.1 | planned | P2 rule files |
+| `RulePhase` | `"always" \| "on_complete"` | P2.1 | planned | P2 rule files |
+| `COMPLETE_BUILD_CATEGORIES` | `CategoryId[]` — excludes `gpu`, which is conditionally optional | P2.1 | planned | P2.3 |
 | `hasRequired` | `(build, CategoryId[]) => boolean` | P2.2 | planned | P2.3 |
 | `confidenceOf` | `(build, FieldRef) => Confidence` | P2.2 | planned | P2.3 |
 | `m2DriveCount`, `sataDeviceCount`, `bayCounts` | `(build) => number` / counts | P2.2 | planned | P2.8 |
 | `aCpu`…`aCooler`, `aBuild`, `unverify` | fixture factories | P2.2 | planned | **P7, P8 tests** |
 | `evaluate` | `(build, rules?) => Finding[]` | P2.3 | planned | **P7, P8, P9** |
+| `evaluateRule` | `(build, rule) => Finding[]` — use in rule tests; `evaluate(build, [rule])` is prohibited there | P2.3 | planned | P2 rule tests |
 | `ALL_RULES` | `Rule[]` | P2.3 | planned | P2.3 default arg |
 | `PowerEstimate` | `{ loadW, recommendedPsuW, breakdown }` | P2.4 | planned | **P7 wattage meter** |
 | `estimateLoad` | `(build) => PowerEstimate` | P2.4 | planned | P2.7, P7, P8 |

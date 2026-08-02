@@ -12,6 +12,22 @@
 
 ---
 
+## Revision 2 — 2026-08-01, after adversarial review
+
+Corrections applied in place. Read this before starting; three of them change the schema design rather than just adding fields.
+
+| # | Change | Task |
+|---|---|---|
+| B1 | **Four structures move from `jsonb` to child tables** — `m2_slots`, `pcie_slots`, `power_connectors`, `radiator_mounts`. PRD §11.1 rejected EAV *because* the engine needs relational spec queries, then put the four structures the rules actually query into a JSON blob. Adds `relation()` and `textArray()` to the DSL | 3, 6, 8 |
+| B2 | Child rows carry **their own confidence**. A `jsonb` array has one provenance value for the whole array, but gating is per-field and per-instance (AGENTS.md §4 invariant 3), so a JSON blob cannot express it | 3, 6 |
+| B3 | New field `motherboard.displayOutputs` — P2's `GRAPHICS_PRESENT` reads it. Without it, an iGPU build with no video ports on the board passes | 8 |
+| B4 | New field `case.maxMotherboardWidthMm` — P2's `MB_DIMENSIONS_CASE` cannot be written without it | 8 |
+| B5 | `motherboard.dimensionsMm` gets a **canonical axis definition**. Undefined axes let the clearance rule silently compare the wrong dimension | 8 |
+| B6 | M.2 slot rows gain `protocols` — a 2280 SATA drive does not work in an NVMe-only slot, so length alone cannot decide fit | 8 |
+| B7 | "The field set stabilizes after the first few categories" was wrong. New sockets, connector standards, and SKU revisions make migrations routine. The rationale in Task 6 no longer claims otherwise | 6 |
+
+---
+
 ## Global Constraints
 
 Every task's requirements implicitly include this section.
@@ -469,13 +485,46 @@ export interface JsonField<T = unknown> extends FieldMeta, FieldBase {
   schema: ZodType<T>;
 }
 
-export type AnyField =
+/** A Postgres native array column, e.g. `text[]`. Queryable with `@>`,
+ *  unlike an array buried in jsonb. */
+export interface TextArrayField extends FieldMeta, FieldBase {
+  kind: "textArray";
+  /** Optional closed value set, validated in Zod and used for facets. */
+  values?: readonly string[];
+}
+
+/**
+ * A one-to-many child table (B1). Use this — never `json()` — for repeating
+ * structures the compatibility engine queries: M.2 slots, PCIe slots, power
+ * connectors, radiator mounts.
+ *
+ * Two reasons this is not a `jsonb` array:
+ *   1. The rules filter and join on these fields. That is the entire reason
+ *      PRD §11.1 rejected EAV; putting them in JSON gives the drawback back.
+ *   2. Provenance is per-field and per-instance (AGENTS.md §4 invariant 3).
+ *      A jsonb array carries one confidence value for the whole array, so a
+ *      single unverified slot cannot be represented — and gating silently
+ *      treats the whole array as verified.
+ */
+export interface RelationField extends FieldMeta {
+  kind: "relation";
+  /** Child table name, e.g. "motherboard_m2_slots". */
+  table: string;
+  /** Columns of the child table. Nested relations are not permitted. */
+  fields: Record<string, ScalarField>;
+}
+
+/** Fields valid inside a child table — everything except another relation. */
+export type ScalarField =
   | IntField
   | FloatField
   | TextField
   | BoolField
   | EnumField
+  | TextArrayField
   | JsonField;
+
+export type AnyField = ScalarField | RelationField;
 
 const defaults = { blocker: false, nullable: false } as const;
 
@@ -508,6 +557,18 @@ export function json<const O extends FieldMeta & { schema: ZodType<unknown> }>(
     O["schema"] extends ZodType<infer T> ? T : never
   > &
     O;
+}
+
+export function textArray<const O extends FieldMeta & { values?: readonly string[] }>(
+  o: O,
+): TextArrayField & O {
+  return { kind: "textArray", ...defaults, ...o } as TextArrayField & O;
+}
+
+export function relation<const O extends Omit<RelationField, "kind">>(
+  o: O,
+): RelationField & O {
+  return { kind: "relation", ...o } as RelationField & O;
 }
 ```
 
@@ -844,6 +905,8 @@ git commit -m "feat(schema): generate zod validators from category definitions"
 
 **Design note — enums are `text` columns, not Postgres enum types.** Socket lists and form-factor lists change every hardware generation, and altering a PG enum requires a migration with a lock. Validation lives in the Zod layer, which is where new values can be added without touching the database.
 
+**Design note — migrations are routine, not rare (B7).** Revision 1 claimed the field set "stabilizes after the first few categories." It does not. New sockets, connector standards, SKU revisions, and newly-discovered compatibility rules all add fields. Build for a steady trickle of migrations rather than assuming they stop.
+
 - [ ] **Step 1: Write the failing test**
 
 `packages/schema/src/to-drizzle.test.ts`:
@@ -934,7 +997,7 @@ import { toSnakeCase } from "./naming.js";
 // expressible in a single union without losing the chained-method types.
 type ColumnBuilder = any;
 
-function fieldToColumn(name: string, field: AnyField): ColumnBuilder {
+function fieldToColumn(name: string, field: ScalarField): ColumnBuilder {
   const column = toSnakeCase(name);
 
   switch (field.kind) {
@@ -945,6 +1008,9 @@ function fieldToColumn(name: string, field: AnyField): ColumnBuilder {
     case "text":
     case "enum":
       return pgText(column);
+    case "textArray":
+      // Native text[], not jsonb — queryable with the @> containment operator.
+      return pgText(column).array();
     case "bool":
       return boolean(column);
     case "json":
@@ -962,6 +1028,7 @@ export function toDrizzleTable(category: CategoryDef) {
   };
 
   for (const [name, field] of Object.entries(category.fields)) {
+    if (field.kind === "relation") continue; // lives in its own table
     const column = fieldToColumn(name, field);
     columns[name] = field.nullable ? column : column.notNull();
   }
@@ -970,6 +1037,40 @@ export function toDrizzleTable(category: CategoryDef) {
   columns.extra = jsonb("extra");
 
   return pgTable(category.tableName, columns);
+}
+
+/**
+ * Child tables for a category's `relation()` fields (B1).
+ *
+ * Every child row carries `confidence` of its own, because provenance is
+ * per-field and per-instance (AGENTS.md §4 invariant 3). This is the thing a
+ * `jsonb` array cannot express: one unverified M.2 slot among four must not
+ * make the other three unverified, nor be hidden behind a single array-level
+ * confidence value that gating would read as VERIFIED.
+ */
+export function toChildTables(category: CategoryDef): Record<string, ReturnType<typeof pgTable>> {
+  const tables: Record<string, ReturnType<typeof pgTable>> = {};
+
+  for (const [name, field] of Object.entries(category.fields)) {
+    if (field.kind !== "relation") continue;
+
+    const columns: Record<string, ColumnBuilder> = {
+      id: uuid("id").primaryKey(),
+      partId: uuid("part_id").notNull(),
+      // Stable ordering: slot 0 is slot 0 across every read.
+      position: integer("position").notNull(),
+      confidence: pgText("confidence").notNull(),
+    };
+
+    for (const [childName, childField] of Object.entries(field.fields)) {
+      const column = fieldToColumn(childName, childField);
+      columns[childName] = childField.nullable ? column : column.notNull();
+    }
+
+    tables[name] = pgTable(field.table, columns);
+  }
+
+  return tables;
 }
 ```
 
@@ -1163,7 +1264,7 @@ const REQUIRED_BLOCKER_FIELDS: Record<string, string[]> = {
   motherboard: [
     "socket", "chipset", "form_factor", "memory_type", "memory_slots",
     "max_memory_gb", "m2_slots", "sata_ports", "pcie_slots", "internal_headers",
-    "bios_flashback", "dimensions_mm", "eps_connectors_required",
+    "bios_flashback", "dimensions_mm", "eps_connectors_required", "display_outputs",
   ],
   memory: ["type", "speed_mts", "module_count", "module_capacity_gb", "height_mm"],
   storage: ["interface", "form_factor", "double_sided", "heatsink_included", "heatsink_height_mm"],
@@ -1171,6 +1272,7 @@ const REQUIRED_BLOCKER_FIELDS: Record<string, string[]> = {
   case: [
     "motherboard_support", "max_gpu_length_mm", "max_gpu_length_with_front_fan_mm",
     "max_gpu_thickness_slots", "max_cooler_height_mm", "max_psu_length_mm",
+    "max_motherboard_width_mm",
     "psu_form_factor_support", "radiator_support", "bays_25", "bays_35",
     "front_io", "expansion_slots",
   ],
@@ -1470,6 +1572,13 @@ export const pcCase = defineCategory({
       group: "Clearance",
       blocker: true,
     }),
+    maxMotherboardWidthMm: int({
+      label: "Max motherboard width",
+      description: "The widest motherboard that fits. Boards of the same named size vary, and some E-ATX boards are too wide for cases that claim E-ATX support.",
+      unit: "mm",
+      group: "Compatibility",
+      blocker: true,
+    }),
     maxCoolerHeightMm: int({
       label: "Max CPU cooler height",
       description: "The tallest air cooler that fits under the side panel.",
@@ -1582,7 +1691,9 @@ Field-kind mapping to apply:
 | A value from a closed set (`socket`, `form_factor`, `efficiency_rating`) | `enumOf` with an exported `as const` values array |
 | A yes/no attribute (`bios_flashback`, `dram_cache`, `unlocked`) | `bool` |
 | A free string (`chipset`, `oem_platform`, `microarchitecture`) | `text` |
-| Anything with `[]` or parenthesised sub-fields (`m2_slots[]`, `connectors`, `pcie_slots[]`) | `json` with an explicit Zod schema |
+| **`m2_slots`, `pcie_slots`, `connectors`, `radiator_support`** | **`relation()` — child tables, never `json` (B1).** These are what the compatibility rules query and they need per-row confidence |
+| A closed list of simple strings (`socket_support`, `motherboard_support`, `memory_types`) | `textArray` with `values` |
+| Any other parenthesised sub-field structure (`internal_headers`, `front_io`, `rear_io`) | `json` with an explicit Zod schema |
 | A decimal measurement (`noise_dba`) | `float` with `unit` |
 
 Export each socket/form-factor/interface enum as a named `as const` array, as `cpu.ts` and `case.ts` do — P2's rules engine imports these to type its predicates, and P3's extraction prompts use them as the closed value set.
