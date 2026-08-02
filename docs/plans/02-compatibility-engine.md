@@ -3110,4 +3110,481 @@ git commit -m "feat(engine): add storage and connectivity rules"
 
 ---
 
-*Tasks 9–10 continue below.*
+## Task 9: Firmware, memory-class and electrical rules
+
+**Files:**
+- Create: `packages/engine/src/rules/electrical.ts`
+- Modify: `packages/engine/src/rules/index.ts`
+- Test: `packages/engine/src/rules/electrical.test.ts`
+
+**Interfaces:**
+- Consumes: `Rule`, `Build`, fixtures
+- Produces: `ELECTRICAL_RULES: Rule[]` — 3 BLOCKER (`CPU_BOARD_FIRMWARE_SUPPORT`, `MEMORY_MODULE_CLASS`, `FRONT_IO_ELECTRICAL_MATCH`) and 4 WARNING (`GPU_POWER_CABLE_CLEARANCE`, `COOLER_TDP_INSUFFICIENT`, `MEM_SPEED_UNSUPPORTED`, `MEM_4DIMM_HIGH_SPEED`)
+
+These are the gaps adversarial review found. Two of them are no-POST failures — the user builds the machine and it never turns on, which is the worst experience this product can produce. One can physically damage hardware.
+
+`CPU_BOARD_FIRMWARE_SUPPORT` **replaces** Appendix B's `BIOS_UPDATE_REQUIRED`, which was under-severe: a CPU absent from the board's support list, on a board with no BIOS Flashback, is not a warning. It is a machine that will not start.
+
+### Spec fields this task requires — amendments to P1
+
+Add these before implementing. Each is a BLOCKER-relevant field and belongs in P1's coverage test and PRD Appendix A.
+
+| Category | Field | Type | Why |
+|---|---|---|---|
+| motherboard | `cpuSupport` | `relation()` — `{ cpuMpn, minBiosVersion }` | Which CPUs the board supports and from which BIOS |
+| motherboard | `shippedBiosVersion` | `text`, nullable | What is actually on the board in the box. Null means unknown, which downgrades severity rather than assuming the best |
+| memory | `moduleClass` | `enumOf(["UDIMM","CUDIMM","RDIMM","LRDIMM","SODIMM"])` | RDIMM in a consumer board fails memory training. Not expressible via the existing `ecc`/`registered` booleans |
+| cpu | `supportedModuleClasses` | `textArray` | The other half of the same check |
+| case | `lightingConnector` | `enumOf(["argb_5v","rgb_12v"])`, nullable | 5V ARGB devices on a 12V header are destroyed |
+| case | `sidePanelClearanceMm` | `int`, nullable | Space between the graphics card and the side panel, for power-cable bend radius |
+
+- [ ] **Step 1: Write the failing test**
+
+`packages/engine/src/rules/electrical.test.ts`:
+```ts
+import { describe, expect, it } from "vitest";
+import { evaluateRule } from "../runner.js";
+import { aBuild, aCase, aCooler, aCpu, aGpu, aMemory, aMotherboard } from "../testing/fixtures.js";
+import type { Build, Rule } from "../types.js";
+import { ELECTRICAL_RULES } from "./electrical.js";
+
+function byId(id: string): Rule {
+  const rule = ELECTRICAL_RULES.find((r) => r.id === id);
+  if (!rule) throw new Error(`no rule ${id}`);
+  return rule;
+}
+
+// Fixture board: supports the fixture CPU from BIOS 1.20, ships with 2.10,
+// has Flashback. Fixture CPU: pptW 88, maxMemorySpeedMts 5600, UDIMM.
+const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
+  // CPU_BOARD_FIRMWARE_SUPPORT
+  { rule: "CPU_BOARD_FIRMWARE_SUPPORT", name: "supported, shipped BIOS new enough",
+    build: aBuild(), fires: false },
+  { rule: "CPU_BOARD_FIRMWARE_SUPPORT", name: "CPU absent from the support list",
+    build: aBuild({ motherboard: aMotherboard({ cpuSupport: [] }) }), fires: true },
+  { rule: "CPU_BOARD_FIRMWARE_SUPPORT", name: "shipped BIOS too old, but board has Flashback",
+    build: aBuild({ motherboard: aMotherboard({ shippedBiosVersion: "1.00" }) }), fires: true },
+  { rule: "CPU_BOARD_FIRMWARE_SUPPORT", name: "shipped BIOS unknown",
+    build: aBuild({ motherboard: aMotherboard({ shippedBiosVersion: null }) }), fires: true },
+
+  // MEMORY_MODULE_CLASS
+  { rule: "MEMORY_MODULE_CLASS", name: "UDIMM in a consumer board", build: aBuild(), fires: false },
+  { rule: "MEMORY_MODULE_CLASS", name: "RDIMM in a consumer board",
+    build: aBuild({ memory: [aMemory({ moduleClass: "RDIMM" })] }), fires: true },
+  { rule: "MEMORY_MODULE_CLASS", name: "second kit is the wrong class",
+    build: aBuild({ memory: [aMemory(), aMemory({ moduleClass: "RDIMM" })] }), fires: true },
+
+  // FRONT_IO_ELECTRICAL_MATCH
+  { rule: "FRONT_IO_ELECTRICAL_MATCH", name: "5V case lighting, 5V header available",
+    build: aBuild(), fires: false },
+  { rule: "FRONT_IO_ELECTRICAL_MATCH", name: "5V case lighting, board has only 12V headers",
+    build: aBuild({
+      motherboard: aMotherboard({
+        internalHeaders: { usb2: 2, usb3: 2, usbCFront: 1, fan: 6, argb: 0, rgb: 2 },
+      }),
+    }), fires: true },
+  { rule: "FRONT_IO_ELECTRICAL_MATCH", name: "case has no lighting at all",
+    build: aBuild({
+      case: aCase({ lightingConnector: null }),
+      motherboard: aMotherboard({
+        internalHeaders: { usb2: 2, usb3: 2, usbCFront: 1, fan: 6, argb: 0, rgb: 2 },
+      }),
+    }), fires: false },
+
+  // GPU_POWER_CABLE_CLEARANCE — boundary at 35mm
+  { rule: "GPU_POWER_CABLE_CLEARANCE", name: "roomy case", build: aBuild(), fires: false },
+  { rule: "GPU_POWER_CABLE_CLEARANCE", name: "exactly the minimum bend clearance",
+    build: aBuild({ case: aCase({ sidePanelClearanceMm: 35 }) }), fires: false },
+  { rule: "GPU_POWER_CABLE_CLEARANCE", name: "1mm under the minimum",
+    build: aBuild({ case: aCase({ sidePanelClearanceMm: 34 }) }), fires: true },
+  { rule: "GPU_POWER_CABLE_CLEARANCE", name: "unknown clearance — cannot determine, stays silent",
+    build: aBuild({ case: aCase({ sidePanelClearanceMm: null }) }), fires: false },
+  { rule: "GPU_POWER_CABLE_CLEARANCE", name: "card uses 8-pin, not 12V-2x6",
+    build: aBuild({
+      case: aCase({ sidePanelClearanceMm: 20 }),
+      gpu: aGpu({ powerConnectors: [{ type: "pcie8", count: 2 }] }),
+    }), fires: false },
+
+  // COOLER_TDP_INSUFFICIENT
+  { rule: "COOLER_TDP_INSUFFICIENT", name: "250W cooler, 88W CPU", build: aBuild(), fires: false },
+  { rule: "COOLER_TDP_INSUFFICIENT", name: "65W cooler, 200W CPU",
+    build: aBuild({ cooler: aCooler({ tdpRatingW: 65 }), cpu: aCpu({ pptW: 200 }) }), fires: true },
+
+  // MEM_SPEED_UNSUPPORTED
+  { rule: "MEM_SPEED_UNSUPPORTED", name: "6000 on a 5600 CPU — needs EXPO, expected",
+    build: aBuild(), fires: true },
+  { rule: "MEM_SPEED_UNSUPPORTED", name: "at the official speed",
+    build: aBuild({ memory: [aMemory({ speedMts: 5600 })] }), fires: false },
+
+  // MEM_4DIMM_HIGH_SPEED
+  { rule: "MEM_4DIMM_HIGH_SPEED", name: "two sticks at 6000", build: aBuild(), fires: false },
+  { rule: "MEM_4DIMM_HIGH_SPEED", name: "four sticks at 6000",
+    build: aBuild({ memory: [aMemory({ moduleCount: 4 })] }), fires: true },
+  { rule: "MEM_4DIMM_HIGH_SPEED", name: "four sticks at a conservative speed",
+    build: aBuild({ memory: [aMemory({ moduleCount: 4, speedMts: 5200 })] }), fires: false },
+];
+
+describe.each(CASES)("$rule: $name", ({ rule, build, fires }) => {
+  it(fires ? "fires" : "passes", () => {
+    expect(evaluateRule(build, byId(rule))).toHaveLength(fires ? 1 : 0);
+  });
+});
+
+describe("electrical rule quality", () => {
+  it("blocks an unsupported CPU rather than warning", () => {
+    const build = aBuild({ motherboard: aMotherboard({ cpuSupport: [] }) });
+    expect(evaluateRule(build, byId("CPU_BOARD_FIRMWARE_SUPPORT"))[0]?.severity).toBe("BLOCKER");
+  });
+
+  it("downgrades to a warning when only the shipped BIOS is the problem", () => {
+    const build = aBuild({ motherboard: aMotherboard({ shippedBiosVersion: "1.00" }) });
+    const [finding] = evaluateRule(build, byId("CPU_BOARD_FIRMWARE_SUPPORT"));
+    expect(finding?.severity).toBe("WARNING");
+    expect(finding?.detail).toContain("BIOS Flashback");
+  });
+
+  it("blocks when an old BIOS cannot be flashed without a working CPU", () => {
+    const build = aBuild({
+      motherboard: aMotherboard({ shippedBiosVersion: "1.00", biosFlashback: false }),
+    });
+    expect(evaluateRule(build, byId("CPU_BOARD_FIRMWARE_SUPPORT"))[0]?.severity).toBe("BLOCKER");
+  });
+
+  it("warns about damage, not inconvenience, for a lighting voltage mismatch", () => {
+    const build = aBuild({
+      motherboard: aMotherboard({
+        internalHeaders: { usb2: 2, usb3: 2, usbCFront: 1, fan: 6, argb: 0, rgb: 2 },
+      }),
+    });
+    expect(evaluateRule(build, byId("FRONT_IO_ELECTRICAL_MATCH"))[0]?.detail).toMatch(/damage|destroy/i);
+  });
+});
+```
+
+Note the three-way outcome on `CPU_BOARD_FIRMWARE_SUPPORT`. Unsupported CPU → BLOCKER. Old BIOS with Flashback → WARNING, because the user can fix it without a second CPU. Old BIOS *without* Flashback → BLOCKER, because they cannot. The same underlying fact produces different severities depending on whether a recovery path exists, and that distinction is the whole value of the rule.
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+```bash
+pnpm vitest run packages/engine/src/rules/electrical.test.ts
+```
+Expected: FAIL — `Failed to resolve import "./electrical.js"`.
+
+- [ ] **Step 3: Write the implementation**
+
+`packages/engine/src/rules/electrical.ts`:
+```ts
+import type { Build, Rule, RuleResult } from "../types.js";
+
+/** Compares dotted version strings numerically: "2.10" > "1.00", "2.10" > "2.9". */
+function versionAtLeast(actual: string, required: string): boolean {
+  const a = actual.split(".").map(Number);
+  const r = required.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, r.length); i += 1) {
+    const x = a[i] ?? 0;
+    const y = r[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
+
+/** Minimum space a 12V-2x6 plug and its cable need before the side panel. */
+const CABLE_BEND_CLEARANCE_MM = 35;
+
+const CPU_BOARD_FIRMWARE_SUPPORT: Rule = {
+  id: "CPU_BOARD_FIRMWARE_SUPPORT",
+  severity: "BLOCKER",
+  requires: ["cpu", "motherboard"],
+  reads: [
+    { category: "motherboard", field: "cpuSupport" },
+    { category: "motherboard", field: "shippedBiosVersion" },
+    { category: "motherboard", field: "biosFlashback" },
+  ],
+  evaluate: (build): RuleResult | null => {
+    const cpu = build.cpu!;
+    const mb = build.motherboard!;
+    const entry = mb.specs.cpuSupport.find((e) => e.cpuMpn === cpu.specs.mpn);
+
+    if (entry === undefined) {
+      return {
+        title: "This motherboard doesn't support this processor",
+        detail:
+          `The ${cpu.name} is not on the ${mb.name}'s supported processor list. ` +
+          `Even with a matching socket, the board will not start with it.`,
+        parts: [cpu.partId, mb.partId],
+        fixes: [
+          { kind: "swap", category: "motherboard", description: "Choose a board that supports this processor" },
+          { kind: "swap", category: "cpu", description: "Choose a processor this board supports" },
+        ],
+      };
+    }
+
+    const shipped = mb.specs.shippedBiosVersion;
+    if (shipped !== null && versionAtLeast(shipped, entry.minBiosVersion)) return null;
+
+    const unknown = shipped === null;
+    if (mb.specs.biosFlashback) {
+      return {
+        title: unknown
+          ? "This board may need a BIOS update before it starts"
+          : "This board needs a BIOS update before it starts",
+        detail:
+          `The ${cpu.name} needs BIOS ${entry.minBiosVersion} or newer. ` +
+          (unknown
+            ? `We don't know which version this board ships with. `
+            : `This board ships with ${shipped}. `) +
+          `It has BIOS Flashback, so you can update it from a USB stick without ` +
+          `installing a processor first. Do this before assembling.`,
+        parts: [cpu.partId, mb.partId],
+        fixes: [],
+      };
+    }
+
+    return {
+      title: "This combination will not start out of the box",
+      detail:
+        `The ${cpu.name} needs BIOS ${entry.minBiosVersion} or newer, ` +
+        (unknown ? `and we cannot confirm what this board ships with. ` : `but this board ships with ${shipped}. `) +
+        `The ${mb.name} has no BIOS Flashback, so updating requires an older ` +
+        `processor you probably don't have.`,
+      parts: [cpu.partId, mb.partId],
+      fixes: [
+        { kind: "swap", category: "motherboard", description: "Choose a board with BIOS Flashback",
+          constraints: { biosFlashback: { oneOf: ["true"] } } },
+      ],
+    };
+  },
+};
+
+const MEMORY_MODULE_CLASS: Rule = {
+  id: "MEMORY_MODULE_CLASS",
+  severity: "BLOCKER",
+  requires: ["memory", "cpu"],
+  reads: [
+    { category: "memory", field: "moduleClass" },
+    { category: "cpu", field: "supportedModuleClasses" },
+  ],
+  evaluate: (build) => {
+    const cpu = build.cpu!;
+    const kit = build.memory.find(
+      (k) => !cpu.specs.supportedModuleClasses.includes(k.specs.moduleClass),
+    );
+    if (kit === undefined) return null;
+    return {
+      title: "This type of memory won't work with this processor",
+      detail:
+        `The ${kit.name} is ${kit.specs.moduleClass} memory. The ${cpu.name} takes ` +
+        `${cpu.specs.supportedModuleClasses.join(" or ")}. These are electrically ` +
+        `different and the system will not start — this is not the same as DDR4 versus DDR5.`,
+      parts: [kit.partId, cpu.partId],
+      fixes: [{
+        kind: "swap", category: "memory",
+        description: `Choose ${cpu.specs.supportedModuleClasses.join(" or ")} memory`,
+        constraints: { moduleClass: { oneOf: cpu.specs.supportedModuleClasses } },
+      }],
+    };
+  },
+};
+
+const FRONT_IO_ELECTRICAL_MATCH: Rule = {
+  id: "FRONT_IO_ELECTRICAL_MATCH",
+  severity: "BLOCKER",
+  requires: ["case", "motherboard"],
+  reads: [
+    { category: "case", field: "lightingConnector" },
+    { category: "motherboard", field: "internalHeaders" },
+  ],
+  evaluate: (build) => {
+    const pcCase = build.case!;
+    const mb = build.motherboard!;
+    const connector = pcCase.specs.lightingConnector;
+    if (connector === null) return null;
+
+    const headers = mb.specs.internalHeaders;
+    if (connector === "argb_5v" && headers.argb === 0 && headers.rgb > 0) {
+      return {
+        title: "Connecting this case's lighting could destroy it",
+        detail:
+          `The ${pcCase.name} uses 5V addressable lighting, but the ${mb.name} only has ` +
+          `12V RGB headers. The connectors physically fit, and plugging one into the ` +
+          `other applies 12V to 5V devices and permanently damages them. ` +
+          `The lighting simply cannot be connected to this board.`,
+        parts: [pcCase.partId, mb.partId],
+        fixes: [{
+          kind: "swap", category: "motherboard",
+          description: "Choose a board with a 5V addressable (ARGB) header",
+        }],
+      };
+    }
+    return null;
+  },
+};
+
+const GPU_POWER_CABLE_CLEARANCE: Rule = {
+  id: "GPU_POWER_CABLE_CLEARANCE",
+  severity: "WARNING",
+  requires: ["gpu", "case"],
+  reads: [
+    { category: "gpu", field: "powerConnectors" },
+    { category: "case", field: "sidePanelClearanceMm" },
+  ],
+  evaluate: (build) => {
+    const gpu = build.gpu!;
+    const pcCase = build.case!;
+    const uses12v = gpu.specs.powerConnectors.some((c) => c.type === "12v_2x6");
+    if (!uses12v) return null;
+
+    const clearance = pcCase.specs.sidePanelClearanceMm;
+    // Unknown clearance cannot be judged. Staying silent is correct — a guess
+    // here would be a warning the user cannot act on.
+    if (clearance === null) return null;
+    if (clearance >= CABLE_BEND_CLEARANCE_MM) return null;
+
+    return {
+      title: "The graphics card's power cable may not fit beside the side panel",
+      detail:
+        `The ${gpu.name} uses a 12V-2x6 connector on its top edge. The cable needs about ` +
+        `${CABLE_BEND_CLEARANCE_MM}mm to bend safely, but the ${pcCase.name} leaves ` +
+        `${clearance}mm. Forcing the bend stresses a connector with a known history of ` +
+        `overheating, and the side panel may not close.`,
+      parts: [gpu.partId, pcCase.partId],
+      fixes: [
+        { kind: "swap", category: "case", description: `Choose a case with at least ${CABLE_BEND_CLEARANCE_MM}mm of side clearance`,
+          constraints: { sidePanelClearanceMm: { gte: CABLE_BEND_CLEARANCE_MM } } },
+        { kind: "add", category: "gpu", description: "Use a 90-degree adapter cable rated for this connector" },
+      ],
+    };
+  },
+};
+
+const COOLER_TDP_INSUFFICIENT: Rule = {
+  id: "COOLER_TDP_INSUFFICIENT",
+  severity: "WARNING",
+  requires: ["cooler", "cpu"],
+  reads: [
+    { category: "cooler", field: "tdpRatingW" },
+    { category: "cpu", field: "pptW" },
+  ],
+  evaluate: (build) => {
+    const cooler = build.cooler!;
+    const cpu = build.cpu!;
+    if (cooler.specs.tdpRatingW >= cpu.specs.pptW) return null;
+    return {
+      title: "This cooler may not keep up with this processor",
+      detail:
+        `The ${cpu.name} can draw ${cpu.specs.pptW}W under sustained load, but the ` +
+        `${cooler.name} is rated for ${cooler.specs.tdpRatingW}W. The system will run, ` +
+        `but the processor will slow itself down to stay cool, and the fans will be loud.`,
+      parts: [cooler.partId, cpu.partId],
+      fixes: [{
+        kind: "swap", category: "cooler",
+        description: `Choose a cooler rated for at least ${cpu.specs.pptW}W`,
+        constraints: { tdpRatingW: { gte: cpu.specs.pptW } },
+      }],
+    };
+  },
+};
+
+const MEM_SPEED_UNSUPPORTED: Rule = {
+  id: "MEM_SPEED_UNSUPPORTED",
+  severity: "WARNING",
+  requires: ["memory", "cpu"],
+  reads: [
+    { category: "memory", field: "speedMts" },
+    { category: "memory", field: "profileType" },
+    { category: "cpu", field: "maxMemorySpeedMts" },
+  ],
+  evaluate: (build) => {
+    const cpu = build.cpu!;
+    const kit = build.memory.find((k) => k.specs.speedMts > cpu.specs.maxMemorySpeedMts);
+    if (kit === undefined) return null;
+    return {
+      title: "This memory runs slower than advertised until you switch a setting on",
+      detail:
+        `The ${kit.name} is rated ${kit.specs.speedMts} MT/s, but the ${cpu.name} officially ` +
+        `supports ${cpu.specs.maxMemorySpeedMts} MT/s. It will start at the slower speed until ` +
+        `you enable ${kit.specs.profileType} in the BIOS — a single setting, but one nobody ` +
+        `tells first-time builders about.`,
+      parts: [kit.partId, cpu.partId],
+      fixes: [],
+    };
+  },
+};
+
+const MEM_4DIMM_HIGH_SPEED: Rule = {
+  id: "MEM_4DIMM_HIGH_SPEED",
+  severity: "WARNING",
+  requires: ["memory"],
+  reads: [
+    { category: "memory", field: "moduleCount" },
+    { category: "memory", field: "speedMts" },
+    { category: "memory", field: "type" },
+  ],
+  evaluate: (build) => {
+    const modules = build.memory.reduce((n, k) => n + k.specs.moduleCount, 0);
+    const fastest = build.memory.reduce(
+      (max, k) => (k.specs.speedMts > max.specs.speedMts ? k : max),
+      build.memory[0]!,
+    );
+    if (modules < 4) return null;
+    if (fastest.specs.type !== "DDR5" || fastest.specs.speedMts <= 5600) return null;
+    return {
+      title: "Four sticks of fast memory often won't run at their rated speed",
+      detail:
+        `You have ${modules} sticks rated ${fastest.specs.speedMts} MT/s. With all four slots ` +
+        `filled, DDR5 commonly refuses to run above about 5600 MT/s regardless of the rating — ` +
+        `an electrical limit, not a fault. Two larger sticks usually perform better than four smaller ones.`,
+      parts: build.memory.map((k) => k.partId),
+      fixes: [{
+        kind: "swap", category: "memory",
+        description: "Use a 2-stick kit of the same total capacity",
+        constraints: { moduleCount: { lte: 2 } },
+      }],
+    };
+  },
+};
+
+export const ELECTRICAL_RULES: Rule[] = [
+  CPU_BOARD_FIRMWARE_SUPPORT, MEMORY_MODULE_CLASS, FRONT_IO_ELECTRICAL_MATCH,
+  GPU_POWER_CABLE_CLEARANCE, COOLER_TDP_INSUFFICIENT,
+  MEM_SPEED_UNSUPPORTED, MEM_4DIMM_HIGH_SPEED,
+];
+```
+
+`versionAtLeast` compares numerically per segment on purpose. String comparison puts `"2.10"` before `"2.9"`, which would silently pass a board whose BIOS is too old — a no-POST failure reported as compatible.
+
+- [ ] **Step 4: Update fixtures for the new fields**
+
+Add to `aMotherboard`: `cpuSupport: [{ cpuMpn: "FIXTURE-CPU", minBiosVersion: "1.20" }], shippedBiosVersion: "2.10"`.
+Add to `aCpu`: `mpn: "FIXTURE-CPU", supportedModuleClasses: ["UDIMM", "CUDIMM"]`.
+Add to `aMemory`: `moduleClass: "UDIMM"`.
+Add to `aCase`: `lightingConnector: "argb_5v", sidePanelClearanceMm: 45`.
+
+**`aBuild()` must still produce zero findings** — except `MEM_SPEED_UNSUPPORTED`, which fires by design because the fixture kit is 6000 MT/s on a 5600 MT/s CPU. That is the realistic default, so update the Task 3 baseline test to expect exactly that one INFO-level finding rather than none.
+
+- [ ] **Step 5: Register the rules**
+
+```ts
+export const ALL_RULES: Rule[] = [
+  ...PLATFORM_RULES, ...CLEARANCE_RULES, ...POWER_RULES,
+  ...STORAGE_RULES, ...ELECTRICAL_RULES,
+];
+```
+
+- [ ] **Step 6: Run the tests**
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test
+```
+Expected: PASS.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add packages/engine/src/rules
+git commit -m "feat(engine): add firmware, memory-class and electrical rules"
+```
+
+---
+
+*Tasks 10–12 continue below.*
