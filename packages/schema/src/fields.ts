@@ -155,6 +155,16 @@ export function json<const O extends FieldMeta & { schema: ZodType<unknown> }>(
     O;
 }
 
-export function relation<const O extends Omit<RelationField, "kind">>(o: O): RelationField & O {
-  return { kind: "relation", ...o } as RelationField & O;
+/**
+ * Note the return type is `O & { kind }`, not `RelationField & O` like every
+ * other builder. `RelationField.fields` is declared `Record<string,
+ * ScalarField>`, and intersecting with that drags its index signature into
+ * the result — so `ChildRow` would map over `string` instead of the actual
+ * field names and every child column would resolve to `never`. Returning
+ * `O` directly keeps the concrete field shape.
+ */
+export function relation<const O extends Omit<RelationField, "kind">>(
+  o: O,
+): O & { kind: "relation" } {
+  return { kind: "relation", ...o } as O & { kind: "relation" };
 }

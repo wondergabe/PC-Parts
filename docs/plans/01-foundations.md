@@ -734,8 +734,8 @@ export function defineCategory<const F extends Record<string, AnyField>>(
   return def;
 }
 
-/** Maps a single field definition to the TypeScript type of its value. */
-export type FieldType<F> = F extends EnumField<infer V>
+/** Maps a single scalar field definition to the TypeScript type of its value. */
+export type ScalarType<F> = F extends EnumField<infer V>
   ? V
   : F extends JsonField<infer T>
     ? T
