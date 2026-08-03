@@ -310,8 +310,24 @@ describe("toSnakeCase", () => {
 
   it("handles trailing acronyms and digits", () => {
     expect(toSnakeCase("tdpW")).toBe("tdp_w");
+    expect(toSnakeCase("pptW")).toBe("ppt_w");
+  });
+
+  it("separates trailing digits, which are a qualifier", () => {
     expect(toSnakeCase("bays25")).toBe("bays_25");
+    expect(toSnakeCase("bays35")).toBe("bays_35");
+  });
+
+  it("keeps embedded digits attached, because they are part of the token", () => {
     expect(toSnakeCase("m2Slots")).toBe("m2_slots");
+    expect(toSnakeCase("usb3Headers")).toBe("usb3_headers");
+  });
+
+  it("handles the real field names the categories use", () => {
+    expect(toSnakeCase("maxGpuLengthWithFrontFanMm")).toBe("max_gpu_length_with_front_fan_mm");
+    expect(toSnakeCase("cagesBlockFrontRadiator")).toBe("cages_block_front_radiator");
+    expect(toSnakeCase("epsConnectorsRequired")).toBe("eps_connectors_required");
+    expect(toSnakeCase("sidePanelClearanceMm")).toBe("side_panel_clearance_mm");
   });
 
   it("is idempotent on already-snake input", () => {
@@ -336,10 +352,15 @@ Expected: FAIL — `Failed to resolve import "./naming.js"`.
  * column name. This is the ONLY place this conversion may happen.
  */
 export function toSnakeCase(name: string): string {
-  return name
-    .replace(/([a-z])([A-Z])/g, "$1_$2")
-    .replace(/([a-zA-Z])(\d)/g, "$1_$2")
-    .toLowerCase();
+  return (
+    name
+      // Trailing digit qualifier: bays25 -> bays_25
+      .replace(/([a-zA-Z])(\d+)$/, "$1_$2")
+      // camelCase boundary. Digits count as word characters on the left so
+      // that m2Slots splits at 2|S rather than at m|2.
+      .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+      .toLowerCase()
+  );
 }
 ```
 
@@ -350,7 +371,17 @@ pnpm vitest run packages/schema/src/naming.test.ts
 ```
 Expected: PASS, 4 tests.
 
-Note: `m2Slots` → `m2_slots` works because the `m` and `2` boundary is consumed before the `2`/`S` boundary is examined; verify the test confirms this rather than assuming it.
+> **Correction found during implementation.** Revision 1 used a single
+> `([a-zA-Z])(\d)` rule and claimed `m2Slots` → `m2_slots` "because the `m`
+> and `2` boundary is consumed first." It does not — it produces `m_2slots`.
+> The test caught it.
+>
+> Digits mean two different things in these field names and need two rules:
+> **trailing digits are a qualifier** and separate (`bays25` → `bays_25`,
+> 2.5-inch drive bays), while **embedded digits are part of the token** and
+> stay attached (`m2Slots` → `m2_slots` — M.2 is the connector's name, not
+> "m" followed by "2"). Collapsing them into one rule breaks the second case,
+> and `m2_slots` is a column the compatibility engine queries by name.
 
 - [ ] **Step 5: Commit**
 
