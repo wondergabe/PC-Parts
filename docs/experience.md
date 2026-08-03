@@ -13,10 +13,11 @@
 
 ## How to read this
 
-This document does two things the PRD does not:
+This document does three things the PRD does not:
 
 1. **It flattens the product into a site map and a screen-by-screen spec** — routes, layout, states, transitions. The PRD's §9 describes *features*; this describes *pages*.
 2. **It traces the data end to end** — from the retailer or manufacturer, through ingestion, into the catalog, through the solver, onto the screen. The PRD splits this across §11, §12, §13 and §14; a builder needs it in one line.
+3. **It tears down the three competitors and proposes a specific visual direction** — [§14](#14-competitive-ux-teardown) and [§15](#15-design-direction). The teardown is from pages observed on 2026-08-03; the design direction is a competing proposal against PRD §21's open decision, not a replacement for PRD §15.
 
 **Everything here is either derived from the PRD or marked as a proposal.** Two markers are used throughout:
 
@@ -56,7 +57,9 @@ Nothing described below is built. As of 2026-08-03 the repository contains:
 11. [How a build is actually assembled](#11-how-a-build-is-actually-assembled)
 12. [Provenance of every number on screen](#12-provenance-of-every-number-on-screen)
 13. [Degradation — what the user sees when data is missing](#13-degradation--what-the-user-sees-when-data-is-missing)
-14. [Open questions this document surfaces](#14-open-questions-this-document-surfaces)
+14. [Competitive UX teardown](#14-competitive-ux-teardown)
+15. [Design direction](#15-design-direction)
+16. [Open questions this document surfaces](#16-open-questions-this-document-surfaces)
 
 ---
 
@@ -939,7 +942,208 @@ The PRD's first principle is *never state something we cannot ground* *(§6)*. T
 
 ---
 
-## 14. Open questions this document surfaces
+## 14. Competitive UX teardown
+
+**Observed 2026-08-03.** Method and its limits, stated up front so these claims can be re-checked:
+
+| | |
+|---|---|
+| **What was examined** | `pcpartpicker.com` home and `/list/` (the builder), `buildcores.com` home, `pcbuilder.net` home |
+| **How** | Rendered page text. PCPartPicker and PC Builder block automated fetchers (HTTP 403), so both were read in a browser |
+| **What was NOT examined** | No screenshots were captured, and **no failing build was constructed on any competitor.** Every claim below is about structure, copy and information architecture — not about pixel-level aesthetics, and not about what their error states look like |
+| **Consequence** | The PRD's claim that incumbent compatibility checking is "shallower than users assume" *(§1, §2.1)* is **not verified by this teardown.** It remains a PRD assertion. Treat it as a hypothesis worth testing directly before it is used in marketing copy |
+
+### 14.1 PCPartPicker — the incumbent
+
+**What it is genuinely good at, and we should stop pretending otherwise:** 24-country support with local retailers, price history, price trends, benchmarks, forums, build guides with *parametric* part slots (a guide can specify "video card, RTX 5070 chipset, 2–3 fans, 224–403mm" and resolve it live), and an enormous corpus of user-completed builds that is both social proof and the SEO moat. None of that is in Anvil's v1.
+
+**The four specific UX failures, from the observed page:**
+
+#### 1. The verdict carries no information — the sharpest weakness
+
+An **empty** builder at `/list/` displays:
+
+```
+Compatibility: No issues or incompatibilities found.
+Estimated Wattage: 0W
+```
+
+That is the same reassurance a complete, fully-validated build receives. A verdict that cannot distinguish *"there was nothing to check"* from *"everything checks out"* teaches the user that the verdict means nothing, and a user who learns to ignore the green banner will also ignore it when it turns red.
+
+> **⊕ New requirement, not currently in the PRD.** Anvil's verdict must state **coverage, not just outcome**. The engine already skips rules whose parts are absent rather than failing them *(§10.1)*, so the count is free:
+>
+> ```
+> ✓  12 of 30 checks passed
+> ○  18 not yet checked — add a case, cooler and power supply
+> ```
+>
+> This needs a PRD amendment to §9.3, because "Every finding must contain…" specifies the *finding* contract and says nothing about the aggregate verdict. Filed in §16.
+
+#### 2. Wattage is a bare number with nothing to compare it to
+
+`Estimated Wattage: 0W` — one figure, no PSU capacity, no headroom, no transient behaviour. The number a user actually needs is not *draw*, it is *draw against the capacity they selected*. Anvil's wattage meter *(§15.4, §5.3)* renders exactly that comparison with the headroom band shaded, and the engine additionally models transient spikes — the OCP-shutdown failure mode on a nominally-adequate PSU *(§10.3)* that no competitor models.
+
+#### 3. The novice's first screen is an empty nine-column spreadsheet
+
+The builder's table columns are: **Component · Selection · Base · Promo · Shipping · Tax · Availability · Price · Where.** Seven of the nine are empty until a part is chosen, and the rows read "Choose A CPU," "Choose A CPU Cooler." There is no starting point, no ordering advice, and no indication which decision matters most.
+
+This is the concrete form of PRD §2.1's "the tool is a *validator*, not an *advisor*," and it is the whole wedge. Anvil's answer is that a novice's first screen is one sentence input *(§5.1)*, and price decomposition is progressive disclosure rather than seven columns of empty cells.
+
+#### 4. Category breadth dilutes the compatibility promise
+
+The nav offers roughly 25 categories including monitors, headphones, mice, webcams, operating systems, thermal compound and optical drives. Most carry no compatibility constraints to model, and their presence implies the tool validates them.
+
+This is direct observational support for PRD §7.2's exclusion rationale — *"no compatibility constraints to model; pure catalog bloat"*. **8 constrained categories done completely beats 25 done shallowly**, and it is also the only version achievable at the verification rate P0 measures.
+
+### 14.2 BuildCores — the spatial bet
+
+Positions entirely on 3D: *"Interactive PC Building in 3D"*, 5,000+ 3D models, 3D part comparison, 3D gallery, fan simulator, RGB simulator, plus advertised FPS performance and price comparison. Mobile app. Publicly beta (v0.55).
+
+**What this tells us:** the appetite for *spatial* answers to "will it fit" is real and validated by someone else's money. Anvil defers 3D to Phase 4 *(§8)* on the grounds that it is a content and licensing problem, not a code problem — and that reasoning holds.
+
+**But deferring 3D is not the same as conceding spatial.** The counter-position is sharper than "we'll do it later":
+
+> A 3D render is driven by a **model library**. A clearance verdict is driven by **verified millimetres**. When the two disagree, the render is the one that is wrong — and it is wrong beautifully, which is worse. A to-scale 2D drawing generated *from the same numbers the engine ruled on* cannot disagree with the verdict, renders a 5mm overrun legibly, ships in the performance budget, and needs no per-part model.
+
+That is the `ClearanceDiagram` already in the interface registry, and §15.3 below proposes pushing it further into a full **elevation view**.
+
+**One thing they advertise that we deliberately will not:** FPS performance figures. PRD §7.2 excludes them because the data is licensed or scraped and wrong numbers destroy trust. That is a positioning choice, not an oversight, and it should be *stated* on `/methodology` rather than left to look like a missing feature.
+
+### 14.3 pcbuilder.net — the anti-pattern to define against
+
+Marketing-led, content-led. Pre-builts, laptops, blog, forum. Amazon Associates as the sole disclosed affiliate relationship. ~19K components.
+
+Its trust claims are the useful part, because they show exactly what not to do:
+
+| Their claim | Why it fails |
+|---|---|
+| *"100% assurity with the pc parts compatibility"* | Unfalsifiable, and 100% is not a claim any honest engine can make about physical clearances |
+| *"We've written more than 1.5M+ lines of algorithm codes"* | Lines of code is not evidence of correctness. It asks for trust in a quantity the user cannot inspect |
+| *"advanced AI-based algorithms"* | Names a technology, not a behaviour |
+
+**The differentiator this hands us is legibility, not louder claims.** Anvil's equivalent of "trust us" is *showing the work* — every finding carries its rule ID, the exact numbers, the named parts, and where the spec came from *(§4.4, §4.5, §12)*. A user can check us. That is a structurally different offer, and it is the reason the confidence model and the visible `CLEARANCE_COOLER_HEIGHT` rule ID are product features rather than debugging leftovers.
+
+**⊕ Concrete implication:** `/methodology` should be a real page, not boilerplate — naming the rule count, the confidence levels, what we refuse to state and why, and the guidance disclaimer. It is the page that answers "why should I believe you" with something checkable.
+
+### 14.4 Where Anvil is behind at launch — recorded honestly
+
+Beating three competitors on the build experience does not mean beating them overall, and pretending otherwise sets up a bad launch.
+
+| Gap | Against | Mitigation |
+|---|---|---|
+| No price history for 90 days | PCPartPicker, pcbuilder.net | Accepted *(§21 decision 7)*. Charts show an explicit "collecting since launch" state, not an empty box |
+| US only | PCPartPicker's 24 countries | Accepted *(§4.2)*. Schema is region- and currency-ready |
+| No completed-build corpus, no forums, no guides | PCPartPicker | Phase 3 *(§8)*. v1's SEO surface is part pages and published builds only |
+| No 3D | BuildCores | Countered with the elevation view, §15.3 |
+| No FPS estimates | BuildCores, and every "what will this run" query | Phase 2, deliberately. State the reason publicly |
+| Far fewer retailers | All three | Structural — P0 hasn't yet confirmed **two** |
+| ~2,000 parts vs ~19K | pcbuilder.net | Deliberate. Verified beats numerous; unverified parts silently degrade every blocker to a warning *(§10.2)* |
+
+**The one thing that must be better on day one** is the thing the wedge rests on: a novice going from a sentence to a validated, purchasable build. If that is not visibly better than all three of these, nothing in the table above matters.
+
+---
+
+## 15. Design direction
+
+> **Status: this is a competing proposal against an open decision.** PRD §15 states plainly that it "encodes a recommended direction… a defensible default, not a locked decision," and §21 decision 2 leaves visual direction unresolved. Everything in this section is **⊕**. Where it differs from PRD §15, **the PRD's version currently stands** — this is the alternative to weigh, not a replacement.
+>
+> What is **not** open: the severity palette, the accessibility constraints, the motion rules, and the performance budgets. Those are specified and enforced.
+
+### 15.1 The thesis
+
+The product should not look like a store, a chatbot, or a gaming brand. It answers questions of the form *"is 165mm greater than 160mm, and what happens if it is."*
+
+**So the interface should look like the artifact that has always answered that question: a dimensioned engineering drawing.**
+
+That is the direction PRD §15.1 gestures at with "precision measuring tool" and "oscilloscope UI," made specific enough to build from. It also sets up the counter to BuildCores: we are not competing on *rendering*, we are competing on *measurement* — and a dimension line is what measurement looks like.
+
+### 15.2 Tokens
+
+**Palette.** Six named values. Severity colours are inherited unchanged from PRD §15.2 and are not restyled — this proposal touches only the neutral ramp and the single accent.
+
+| Token | Dark | Light | Role |
+|---|---|---|---|
+| `substrate` | `#0E1113` | `#F2F0EA` | Page ground. Dark is near-black with a faint green cast — matte PCB, not pure black. Light is datasheet paper, not white |
+| `board` | `#171B1D` | `#FFFFFF` | Raised surfaces: cards, panels, table headers |
+| `silkscreen` | `#E8E6E0` | `#14181A` | Primary text. Warm ivory rather than pure white, which is what component lettering actually is |
+| `etch` | `#6E7679` | `#5A6265` | Secondary text, rules, dimension lines |
+| `pad` | `#C9A227` | `#8A6D12` | **The only accent.** Gold contact-finger. Interactive affordances exclusively — links, focus, active state. Never decorative |
+| severity | red / amber / blue / violet / green | same | Locked by PRD §15.2. 4.5:1 in both themes, automated-tested |
+
+**Why gold rather than the obvious accent.** A near-black surface with a single acid-green or electric-blue accent is the default AI-generated dark interface, and it reads as generic precisely because it is unrelated to the subject. Gold is on every part in the catalog. It is also *far* from all four severity hues, which matters more than taste: the accent must never be mistaken for a warning.
+
+**Typography.** All open-licence and self-hosted — required anyway by the CSP rule against third-party inline sources *(§16.4)* and by the 250KB builder bundle budget *(§16.1)*.
+
+| Role | Face | Why |
+|---|---|---|
+| Display | **Archivo** — tight tracking, heavy weights, condensed cousins for dense headers | Industrial grotesque with real width range. Carries a heading without a decorative serif |
+| Body / UI | **IBM Plex Sans** | Drawn for technical documentation. Excellent at 13–14px, which is where this product lives |
+| Numerics | **IBM Plex Mono**, tabular figures, everywhere a number appears | PRD §15.1: *"Monospace for all numbers… this single choice does more for the 'instrument' feel than anything else."* Agreed, and it is also functional — mm and watts must align in columns |
+
+**This differs from PRD §15.2, which specifies Inter or Geist.** Inter is the single most-used interface face on the web; it is a safe choice and a forgettable one. Plex has the same legibility with an origin in exactly this kind of document. The switch costs nothing at this stage and cannot be made cheaply after P5 ships.
+
+Scale, spacing, radius, elevation and the two density modes are taken unchanged from PRD §15.2.
+
+### 15.3 The signature: one device at three scales
+
+Design guidance is consistent that boldness should be spent in one place. Ours is the **dimension line** — extension lines, arrowheads, and the figure sitting on the line, exactly as a mechanical drawing does it. It appears at three escalating scales and nowhere else.
+
+**Scale 1 — the browse row.** A hairline measurement bar showing where this part sits within its category's range for the constraint that matters, and where the current build's limit falls.
+
+```
+Noctua NH-D15            height  ├──────────●───────┤  165mm
+                                 120        ▲    180
+                                       your case: 160 ✗
+```
+
+The device encodes something true — the constraint *is* a measurement — rather than decorating the row.
+
+**Scale 2 — the finding card.** The `ClearanceDiagram` already in the interface registry, drawn as a real dimensioned view: the two measurements, the overrun in `blocker` red, the figures in tabular mono. Specified in PRD §15.4 as one of the three signature interactions.
+
+**Scale 3 — the elevation view. ⊕ New.** On the build page and the export screen, a to-scale side elevation of the *case*, with the actual graphics card, cooler and radiator drawn in at their verified dimensions.
+
+```
+┌─────────────────────────────┐  Fractal North · 447 × 215 × 469mm
+│  ┌───────┐                  │
+│  │cooler │  165mm ✗ (160)   │  ← overrun drawn, not just described
+│  └───────┘                  │
+│  ▭▭▭▭▭▭▭▭▭▭▭▭  GPU 304mm ✓  │
+│                             │
+└─────────────────────────────┘
+```
+
+Every line is generated from a field the engine already read and a human already verified. It therefore **cannot disagree with the verdict** — which is the precise failure mode of a 3D model library, and the argument against BuildCores in one image. It is SVG, it is inside the performance budget, and it needs no per-part 3D asset.
+
+**It also needs an owner.** `ClearanceDiagram` belongs to P5; the elevation view composes multiple clearances at once and depends on `solveLayout` from P2.10, which is the only place independent case maxima are legitimately composed. Filed in §16.
+
+### 15.4 Restraint — what this direction deliberately does not do
+
+| Not doing | Because |
+|---|---|
+| RGB, neon, gamer chrome | The audience includes someone anxious about wasting $1,200. Confidence, not excitement |
+| A hero gradient with a big number | The template answer. The hero is the input field, because the input field *is* the product |
+| Scattered micro-interactions | One orchestrated moment lands harder than many small ones. **The guided reveal is that moment**; everything else is a 160–220ms state change *(§9)* |
+| Illustration or 3D render | Every visual in this product is generated from measured data. That is the whole position |
+| A second accent colour | Severity needs to be the loudest thing on screen. Adding a hue costs contrast where it matters most |
+
+### 15.5 Quality floor — assumed, not announced
+
+Restating what §8 already requires, because a design direction that does not meet it is not a design direction: responsive to 360px; visible keyboard focus at 3:1; `prefers-reduced-motion` respected as a first-class path; 4.5:1 contrast automated-tested in both themes; severity never by colour alone.
+
+And one more, worth stating in design terms because it is usually treated as an engineering concern: **an interface that takes four seconds to become interactive is a bad interface regardless of its typography.** The budgets in PRD §16.1 — LCP < 1.8s, INP < 200ms, filter < 100ms at 2,000 rows, evaluation < 50ms — are design constraints, not just performance targets. "Speed is a feature of trust" *(§6 principle 6)* is the same claim.
+
+### 15.6 External references consulted
+
+Read on 2026-08-03 at the user's direction. These informed the section above; **they are not requirements** and nothing in them overrides the PRD or AGENTS.md.
+
+| Source | What was taken |
+|---|---|
+| designerup.co — *How to use Claude Design for UX/UI* | Design system before screens (supports P5 preceding P6/P7); accessibility validated during design rather than audited after; explore multiple directions before converging |
+| snyk.io — *Top Claude skills for UI/UX engineers* | Avoid the overused interface faces (fed §15.2); one orchestrated motion moment over scattered micro-interactions (fed §15.4); performance as a UX property, not a separate concern (fed §15.5) |
+
+---
+
+## 16. Open questions this document surfaces
 
 Ordered by how much downstream work they block.
 
@@ -949,7 +1153,10 @@ Ordered by how much downstream work they block.
 | 2 | **Export has no owning plan** | It is the North Star metric and the entire revenue mechanism. §5.8 above is invented, not specified | Assign it to P10 or give it its own plan before P10 starts |
 | 3 | **Route collision: `/build`** *(§3.3)* | Published URLs are permanent | Builder at `/builder`, published builds at `/build/{slug}`, reserved-word list on slugs |
 | 4 | **Product name and domain** *(§21, decision 1)* | Same reason — permanent URLs | Decide before P10 |
-| 5 | **Visual direction is a recommendation, not a decision** *(§15, §21 decision 2)* | P5 builds the design system from it | "Technical Instrument" as specified. The alternative — warmer, friendlier, better for Fiona — is real, but trust is the harder thing to earn |
+| 5 | **Visual direction is a recommendation, not a decision** *(PRD §15, §21 decision 2)* | P5 builds the design system from it, and typography cannot be changed cheaply afterwards | Three live options: PRD §15 as written (Inter/Geist), the dimensioned-drawing direction in **§15** of this document (Archivo / IBM Plex / gold accent), or a warmer direction better suited to Fiona. My recommendation is §15 here — it is the same "Technical Instrument" thesis made specific, and it is the only one of the three that also answers BuildCores |
+| 5a | **⊕ The aggregate verdict must report coverage, not just outcome** *(§14.1)* | PCPartPicker shows an empty build the same "no issues found" as a valid one. PRD §9.3 specifies the *finding* contract and is silent on the verdict, so we would inherit the same bug by omission | Amend PRD §9.3: the verdict states checks run, checks passed, and what is still unchecked and why |
+| 5b | **⊕ The elevation view has no owner** *(§15.3)* | It is the concrete answer to BuildCores' 3D, and it composes multiple clearances — so it depends on `solveLayout` (P2.10), not just on P5's `ClearanceDiagram` | Assign to P7 with P5 owning the primitive, and sequence after P2 settles the field set |
+| 5c | **The PRD's claim that incumbent compatibility checking is shallow is unverified** *(§14, method note)* | It appears in §1 and §2.1 and underpins the positioning statement. No failing build was constructed on any competitor to test it | Build 5 known-bad configurations on each competitor and record what they catch. Half a day, and it either hardens the wedge or changes it |
 | 6 | **Mobile builder layout is unspecified** | It is the hardest surface to decompose from three columns, and P7 will have to invent it under time pressure | Design it before P7, not during |
 | 7 | **Uri has no entry point** *(§6.3)* | A real segment is served by the builder but never told so | A "check an upgrade" chip on home. Cheap; not currently planned |
 | 8 | **Confidence disclosure UI is unspecified** *(§4.5)* | A silently-downgraded blocker is a user-visible behaviour with no designed surface | Adopt §4.5, or specify an alternative in the PRD |
@@ -980,6 +1187,8 @@ Every section of this document maps back to a PRD section. Use this when the PRD
 | §11 Build assembly | §13 (all), AGENTS.md §3 |
 | §12 Provenance | §6 principle 1, §10.3, §11.2, §11.4, §12.5 |
 | §13 Degradation | §12.5, §14.4, errata E3 |
+| §14 Competitive teardown | §1, §2.1, §3, §7.2, §8 — observed 2026-08-03, not sourced from the PRD |
+| §15 Design direction | §15 (all), §16.1, §16.2, §21 decision 2 — **a competing proposal against an open decision** |
 
 ---
 
