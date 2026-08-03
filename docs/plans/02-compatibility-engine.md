@@ -3468,7 +3468,7 @@ Add these before implementing. Each is a BLOCKER-relevant field and belongs in P
 | case | `lightingConnector` | `enumOf(["argb_5v","rgb_12v"])`, nullable | 5V ARGB devices on a 12V header are destroyed |
 | case | `sidePanelClearanceMm` | `int`, nullable | Space between the graphics card and the side panel, for power-cable bend radius |
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/electrical.test.ts`:
 ```ts
@@ -3593,14 +3593,14 @@ describe("electrical rule quality", () => {
 
 Note the three-way outcome on `CPU_BOARD_FIRMWARE_SUPPORT`. Unsupported CPU → BLOCKER. Old BIOS with Flashback → WARNING, because the user can fix it without a second CPU. Old BIOS *without* Flashback → BLOCKER, because they cannot. The same underlying fact produces different severities depending on whether a recovery path exists, and that distinction is the whole value of the rule.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/electrical.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./electrical.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/electrical.ts`:
 ```ts
@@ -3883,16 +3883,47 @@ export const ELECTRICAL_RULES: Rule[] = [
 
 `versionAtLeast` compares numerically per segment on purpose. String comparison puts `"2.10"` before `"2.9"`, which would silently pass a board whose BIOS is too old — a no-POST failure reported as compatible.
 
-- [ ] **Step 4: Update fixtures for the new fields**
+- [x] **Step 4: Update fixtures for the new fields**
 
 Add to `aMotherboard`: `cpuSupport: [{ cpuMpn: "CPU-MPN", minBiosVersion: "1.20" }], shippedBiosVersion: "2.10"`.
 Add to `aCpu`: `supportedModuleClasses: ["UDIMM", "CUDIMM"]`. Its `mpn` comes from the `verified()` helper as `CPU-MPN` — **not** a spec field.
 Add to `aMemory`: `moduleClass: "UDIMM"`.
 Add to `aCase`: `lightingConnector: "argb_5v", sidePanelClearanceMm: 45`.
 
-**`aBuild()` must still produce zero findings** — except `MEM_SPEED_UNSUPPORTED`, which fires by design because the fixture kit is 6000 MT/s on a 5600 MT/s CPU. That is the realistic default, so update the Task 3 baseline test to expect exactly that one INFO-level finding rather than none.
+**`aBuild()` must still produce zero findings.**
 
-- [ ] **Step 5: Register the rules**
+> **Correction, found while implementing.** This step originally said to exempt
+> `MEM_SPEED_UNSUPPORTED` and "update the Task 3 baseline test to expect exactly
+> that one INFO-level finding rather than none". Three things are wrong with it:
+>
+> 1. **It weakens a test to make a change pass**, which AGENTS.md §2 prohibits
+>    outright. Task 3 states the contract plainly — the moment a new rule fires
+>    on `aBuild()`, either the rule or the fixture is wrong.
+> 2. **The severity is wrong anyway.** `MEM_SPEED_UNSUPPORTED` is a WARNING,
+>    not INFO, so the exemption as written would not have matched what fires.
+> 3. **It is the fixture that is wrong, not the rule.** A 6000 MT/s kit on a
+>    5600 MT/s CPU is realistic in the market, but the fixture's job is to be a
+>    clean control, not a representative sample. Every rule test works by
+>    breaking exactly one thing; a baseline carrying a permanent warning means
+>    every future test — and Task 12's golden corpus — has to remember to filter
+>    it out.
+>
+> `aMemory` therefore defaults to **5600 MT/s**, the CPU fixture's official
+> speed, and the tests that want a faster kit pass `speedMts` explicitly. That
+> keeps the baseline clean and makes each memory-speed case state its own
+> premise instead of inheriting it.
+>
+> Two other fixture defaults also had to move for this task's cases to mean what
+> they say: `sidePanelClearanceMm` 25 → **45** (25 is below the 35mm bend
+> threshold, so the "roomy case" case would have fired), and the board's
+> `cpuSupport`/`shippedBiosVersion` to **1.20**/**2.10** as this step specifies —
+> the P1 fixture had 1.0/1.0, against which the "shipped BIOS too old" case
+> compares 1.00 to 1.0 and is *equal*, so it could not fire.
+>
+> All six spec fields this task lists as P1 amendments already exist — P1 built
+> them. No schema change was needed.
+
+- [x] **Step 5: Register the rules**
 
 ```ts
 export const ALL_RULES: Rule[] = [
@@ -3901,14 +3932,14 @@ export const ALL_RULES: Rule[] = [
 ];
 ```
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test
 ```
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add packages/engine/src/rules

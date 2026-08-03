@@ -56,7 +56,7 @@ export function aCpu(overrides: Partial<Cpu> = {}): PartOf<Cpu> {
     l2CacheKb: 8192,
     l3CacheKb: 32768,
     memoryTypes: ["DDR5"],
-    supportedModuleClasses: ["UDIMM"],
+    supportedModuleClasses: ["UDIMM", "CUDIMM"],
     maxMemorySpeedMts: 5600,
     memoryChannels: 2,
     maxMemoryGb: 192,
@@ -125,8 +125,8 @@ export function aMotherboard(overrides: Partial<Motherboard> = {}): PartOf<Mothe
       },
     ],
     pcieSlots: [{ physical: "x16", electrical: 16, gen: 5, bifurcation: true }],
-    cpuSupport: [{ cpuMpn: "CPU-MPN", minBiosVersion: "1.0" }],
-    shippedBiosVersion: "1.0",
+    cpuSupport: [{ cpuMpn: "CPU-MPN", minBiosVersion: "1.20" }],
+    shippedBiosVersion: "2.10",
     biosFlashback: true,
     internalHeaders: { usb2: 2, usb3: 2, usbCFront: 1, fan: 6, argb: 3, rgb: 1 },
     displayOutputs: ["HDMI 2.1", "DisplayPort 1.4"],
@@ -142,7 +142,11 @@ export function aMemory(overrides: Partial<Memory> = {}): PartOf<Memory> {
   return verified<Memory>("mem", {
     type: "DDR5",
     moduleClass: "UDIMM",
-    speedMts: 6000,
+    // The CPU fixture's official rating. A faster kit is realistic in the
+    // market but would put a permanent MEM_SPEED_UNSUPPORTED warning in every
+    // build, and the baseline's job is to be a clean control so each rule test
+    // breaks exactly one thing. Tests that want a faster kit opt in.
+    speedMts: 5600,
     moduleCount: 2,
     moduleCapacityGb: 16,
     casLatency: 30,
@@ -208,7 +212,7 @@ export function aCase(overrides: Partial<PcCase> = {}): PartOf<PcCase> {
     maxGpuThicknessSlots: 4,
     maxCoolerHeightMm: 170,
     maxPsuLengthMm: 200,
-    sidePanelClearanceMm: 25,
+    sidePanelClearanceMm: 45,
     psuFormFactorSupport: ["ATX"],
     radiatorSupport: [
       { position: "top", sizes: ["240", "280", "360"], maxThicknessMm: 55 },

@@ -80,7 +80,8 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `CLEARANCE_RULES` | `Rule[]` — 9 BLOCKER + 2 WARNING clearance rules | P2.6 | built | P2.3 |
 | `POWER_RULES` | `Rule[]` — 5 BLOCKER, 2 WARNING, 1 OPTIMIZATION | P2.7 | built | P2.3 |
 | `STORAGE_RULES` | `Rule[]` — 4 BLOCKER + 6 WARNING; owns M.2 slot assignment | P2.8 | built | P2.3 |
-| `ELECTRICAL_RULES`, `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.9–2.11 | planned | P2.3 |
+| `ELECTRICAL_RULES` | `Rule[]` — 3 BLOCKER + 4 WARNING; two are no-POST failures | P2.9 | built | P2.3 |
+| `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.10–2.11 | planned | P2.3 |
 
 ## `@anvil/solver` — owned by P8
 
