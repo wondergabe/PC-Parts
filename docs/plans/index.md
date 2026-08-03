@@ -111,7 +111,8 @@ P9 AI Layer ───┤
 ---
 
 ### P5 — Design System
-**File:** [`05-design-system.md`](05-design-system.md) ✅ *written 2026-08-03 — draft, not yet reviewed*
+**File:** [`05-design-system.md`](05-design-system.md) ✅ *written and adversarially reviewed 2026-08-03*
+**Blocked on three prerequisites** outside P5's ownership, found by that review: PRD §15.2's exact token values (the spec named severity colours by word, with no hex anywhere in the repo), `Finding.measurement` and `estimateTransientPeakW` in `@anvil/engine`, and the `Facet` row in `docs/interfaces.md`. None of P5 starts until all three merge.
 **Delivers:** `packages/ui` — tokens (PRD §15.2), theming with a real light mode, primitives on shadcn/ui, the motion utilities implementing every spec in §15.3, and the two density modes.
 **Also delivers `apps/web`** — the Next.js application itself is scaffolded here, because the design system needs a real route-based gallery to be reviewed in. P1 declares `apps/*` in the workspace but creates nothing under it.
 **Why it's independent:** it needs no data. Built and reviewed in isolation.
@@ -191,6 +192,11 @@ the dimensioned-drawing direction in [`docs/experience.md`](../experience.md)
 because that cannot be changed cheaply once the design system ships.
 
 P5 is the next build: it needs no data, so it runs regardless of what P0 returns.
+Its plan was reviewed on 2026-08-03 before Task 1 and found roughly forty
+defects, twelve BLOCKER-class — including three separate ways `pnpm typecheck`
+and `pnpm test` would have reported green while inspecting none of P5's `.tsx`.
+Three corrections belong to other plans and are in flight as their own PRs; P5
+Task 1 does not start until they land.
 
 ## Known gaps in this decomposition
 

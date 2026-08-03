@@ -2,15 +2,29 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 >
-> **Status: DRAFT, not yet adversarially reviewed.** P2's plan looked finished and contained roughly thirty defects that only appeared under execution. Assume this one does too. Run a Codex review before Task 1.
+> **Status: reviewed 2026-08-03.** The draft was reviewed adversarially before Task 1, as the draft itself instructed. It contained roughly forty defects, twelve of them BLOCKER-class, including three separate ways the verification gates would have reported green having inspected none of this plan's code. See [Review corrections](#review-corrections-2026-08-03). Assume defects remain; when this plan and reality disagree, **reality wins and the correction is written back here in the same commit**.
 
 **Goal:** Build `packages/ui` — tokens, theming, primitives, motion utilities and the three signature components — plus `apps/web`, the Next.js application that hosts the gallery they are reviewed in.
 
-**Tech Stack:** TypeScript 5.7 (strict) · React 19 · Next.js 15 (App Router) · Tailwind CSS 4 · shadcn/ui · Vitest + Testing Library · axe-core
+**Tech Stack:** TypeScript (repo resolves **5.9.3**, not the 5.7.2 in `package.json`'s range) · React 19 · Next.js 15 (App Router) · Tailwind CSS 4 · shadcn/ui · Vitest + Testing Library · Playwright + `@axe-core/playwright`
 
-**Source spec:** [`docs/PRD.md`](../PRD.md) §15 (design system), §16.1 (performance), §16.2 (accessibility), §9.3 (finding presentation)
-**Visual direction:** [`docs/experience.md`](../experience.md) §15 — **decided**, PRD §21 decision 2 closed 2026-08-03
-**Depends on:** P1 (`@anvil/schema` for facet types), P2 (`@anvil/engine` for `Finding`, `PowerEstimate`, `Feasibility`)
+**Source spec:** [`docs/PRD.md`](../PRD.md) §15.2 (tokens — **exact values live there, not here**), §15.3 (motion), §16.1 (performance), §16.2 (accessibility), §9.3 (finding presentation)
+**Visual direction:** [`docs/experience.md`](../experience.md) §15 — decided, PRD §21 decision 2 closed 2026-08-03
+**Depends on:** P1 (`@anvil/schema`), P2 (`@anvil/engine`)
+
+---
+
+## Prerequisites — none of this plan starts until these land
+
+The review found three changes P5 needs that **P5 does not own**. AGENTS.md §6: a change to an owned interface belongs to the owning plan.
+
+| # | Change | Why P5 is blocked without it |
+|---|---|---|
+| 1 | **PRD §15.2 exact tokens** | The spec named severity colours by word — "`blocker` red" — with no hex anywhere in the repo. Task 2 cannot assert a contrast ratio against the word "amber" |
+| 2 | **`Finding.measurement` + `estimateTransientPeakW`** in `@anvil/engine` | `Finding` carried the compared millimetres only inside prose. Tasks 9–10 could not have been built as specified |
+| 3 | **`docs/interfaces.md` `Facet` row** | Described a three-variant union that has four |
+
+**Do not begin Task 1 until all three are merged.**
 
 ---
 
@@ -22,9 +36,9 @@ P5 needs no data. That is the whole reason it can run now, with P0 unresolved an
 
 | Component | Consumes | Why it matters |
 |---|---|---|
-| `SeverityBadge` | `Finding["severity"]` | PRD §16.2 forbids colour as the only signal. Every verdict the engine produces renders through this |
-| `WattageMeter` | `PowerEstimate` | The `breakdown` is a contract, not a debugging aid — P2 pinned it by test specifically so this could render it |
-| `ClearanceDiagram` | `Finding` + part dimensions | The answer to BuildCores' 3D. Generated from the same verified millimetres the engine ruled on, so it **cannot disagree with the verdict** |
+| `SeverityBadge` | `Severity`, `Finding["downgradedFrom"]` | PRD §16.2 forbids colour as the only signal. Every verdict the engine produces renders through this |
+| `WattageMeter` | `PowerEstimate`, `estimateTransientPeakW` | The `breakdown` is a contract, not a debugging aid — P2 pinned it by test specifically so this could render it |
+| `ClearanceDiagram` | `Finding["measurement"]` | The answer to BuildCores' 3D. Fed the operands the predicate compared, so it **cannot disagree with the verdict** |
 
 ---
 
@@ -32,42 +46,39 @@ P5 needs no data. That is the whole reason it can run now, with P0 unresolved an
 
 Every task's requirements implicitly include this section.
 
-- **Contrast is automated, not eyeballed.** 4.5:1 for body text in **both** themes, asserted by test over the token set. A palette that has never been measured is a palette that fails on the one screen nobody checked.
-- **Severity is never colour alone** (PRD §16.2). Icon, colour and a text label, always. Enforced by a test that renders every severity and asserts a non-colour signal is present.
-- **`prefers-reduced-motion` is a first-class path, not an afterthought.** Every motion utility ships both branches, and a test asserts the reduced branch removes transform and opacity transitions rather than shortening them.
-- **No layout-triggering animation.** `transform` and `opacity` only. Enforced by a lint rule or a token-level test — animating `width`, `height`, `top` or `left` is a defect.
-- **Fonts are self-hosted.** Required by the CSP rule in PRD §16.4 (no third-party inline sources) and by the 250KB builder budget in §16.1. No Google Fonts CDN.
-- **Every number renders in tabular figures.** Millimetres and watts must align in columns. This is functional, not stylistic.
-- **`packages/ui` may not import `@anvil/db`, `drizzle-orm`, or any server-only module.** It ships to the browser inside the same 250KB budget the engine's 12.7KB already sits in.
+- **Contrast is automated, not eyeballed.** Asserted over an explicit `CONTRAST_CASES` table of role-specific foreground/background pairs — **never over every pair of tokens**. `board` on `substrate` is 1.09:1 dark and 1.14:1 light *by design*, being adjacent surfaces, so a whole-matrix assertion fails on its first intentional pair. Text is checked against **both** `substrate` and `board`; `board` is the harder surface in dark, and it is where most secondary text actually sits.
+- **Severity is never colour alone** (PRD §16.2). Icon, colour and a text label, always.
+- **`prefers-reduced-motion` is a first-class path.** Every motion utility ships both branches, and a test asserts the reduced branch **removes** transitions rather than shortening them — and that the state change still happens. The failure mode is gating the state change on animation completion, which gives reduced-motion users a component that never opens.
+- **No layout-triggering animation.** Asserted as a **deny list** — `width`, `height`, `top`, `right`, `bottom`, `left`, `inset`, `margin`, `padding`, `font-size`, `border-width` — not an allow list of `transform` and `opacity`. PRD §15.3 *requires* a 160ms colour crossfade and a border pulse; those are neither transform nor opacity and are not layout-triggering. **There is no Biome rule for this** — verified against Biome 1.9.4, which formats CSS but does not lint animated properties. It must be a test, and the test must scan authored CSS and keyframes as well as TS/TSX, because a raw `className` bypasses anything that only inspects `transition()`.
+- **Fonts are self-hosted**, per the CSP rule in PRD §16.4 and the 250KB budget in §16.1. No Google Fonts CDN. They are configured in **`apps/web`** via `next/font/local` — `packages/ui` must never import `next/*`.
+- **Every number renders in tabular figures.** Functional, not stylistic.
+- **`packages/ui` may not import `@anvil/db`, `drizzle-orm`, `pg`, `server-only`, `next/*`, or any Node built-in** (with or without the `node:` prefix).
 
 ---
 
 ## The visual direction, as build inputs
 
-Settled in `docs/experience.md` §15 and PRD §21 decision 2. Restated here as values, because a plan that says "see the other document" gets implemented from memory.
+**PRD §15.2 is the source of truth for exact values.** The tables below are rationale and must match it; a test asserts `TOKENS` equals what the PRD records, so drift is a build failure rather than a discovery.
 
-**Palette — six named tokens.** Severity colours are inherited unchanged from PRD §15.2 and are *not* restyled here.
+**Palette.** Five neutrals plus one accent, per theme. Severity colours are **theme-specific** — see below.
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `substrate` | `#0E1113` | `#F2F0EA` | Page ground. Near-black with a faint green cast; light is datasheet paper, not white |
+| `substrate` | `#0E1113` | `#F2F0EA` | Page ground |
 | `board` | `#171B1D` | `#FFFFFF` | Raised surfaces: cards, panels, table headers |
-| `silkscreen` | `#E8E6E0` | `#14181A` | Primary text. Warm ivory, which is what component lettering actually is |
-| `etch` | `#6E7679` | `#5A6265` | Secondary text, rules, dimension lines |
-| `pad` | `#C9A227` | `#8A6D12` | **The only accent.** Interactive affordances exclusively — links, focus, active state. Never decorative |
-| severity | red / amber / blue / violet / green | same | Locked by PRD §15.2 |
+| `silkscreen` | `#E8E6E0` | `#14181A` | Primary text |
+| `etch` | `#8A9295` | `#5A6265` | Secondary text, rules, dimension lines |
+| `pad` | `#C9A227` | `#86690E` | **The only accent.** Interactive affordances exclusively |
 
-**Why gold rather than acid green or electric blue:** those are the default AI-generated dark-interface accents and read as generic because they are unrelated to the subject. Gold is on every part in the catalog. More importantly it is *far* from all four severity hues — the accent must never be mistaken for a warning.
+> **Two values were corrected by measurement.** `etch` was `#6E7679` — **4.09:1** on dark `substrate` and **3.74:1** on dark `board`, failing the requirement the draft called automated-tested. Light `pad` was `#8A6D12` at **4.31:1**, which clears a 3:1 focus ring but not the 4.5:1 a link colour needs, because links are text. Both were caught by computing the ratios, which is the entire argument for automating it.
 
-**Typography.** All open-licence, self-hosted.
+**Severity colours cannot be shared across themes.** Clearing 4.5:1 against dark `board` requires relative luminance ≥ 0.22246; against light `substrate`, ≤ 0.15475. Those ranges do not overlap. The draft's table said "same" for both themes, which is arithmetically impossible. Ten values are specified in PRD §15.2.
 
-| Role | Face | Why |
-|---|---|---|
-| Display | **Archivo** | Industrial grotesque with real width range; carries a heading without a decorative serif |
-| Body / UI | **IBM Plex Sans** | Drawn for technical documentation, excellent at 13–14px, which is where this product lives |
-| Numerics | **IBM Plex Mono**, tabular | PRD §15.1 asks for monospace numerals; this also makes mm and W align in columns |
+**The accent/warning collision, stated honestly.** The draft justified gold on the grounds that it is *"far from all four severity hues."* That was false: a conventional amber warning sits about **11°** from the accent in OKLCH hue. PRD §15.2 resolves it by making `warning` orange, buying 31°/33°, at the cost of moving it nearer `blocker` red. No arrangement of a gold accent clears both generously. The accent is kept safe by never appearing on a badge, and severity by always carrying an icon and label.
 
-**The signature device is the dimension line** — extension lines, arrowheads, the figure sitting on the line, as a mechanical drawing does it. It appears at three scales and nowhere else. Boldness spent in one place.
+**Typography.** Archivo (display), IBM Plex Sans (body/UI), IBM Plex Mono tabular (numerics). All open-licence, self-hosted.
+
+**The signature device is the dimension line** — extension lines, arrowheads, the figure on the line. Three scales, nowhere else.
 
 ---
 
@@ -76,119 +87,155 @@ Settled in `docs/experience.md` §15 and PRD §21 decision 2. Restated here as v
 | File | Responsibility |
 |---|---|
 | `packages/ui/src/tokens.ts` | Token values as data — the single source both CSS and tests read |
-| `packages/ui/src/tokens.css` | Generated custom properties, light and dark |
+| `packages/ui/src/tokens.css` | **Generated**, never hand-edited. A test regenerates and compares byte-for-byte |
+| `packages/ui/src/contrast.ts` | `contrastRatio`, `oklchHue`, and the `CONTRAST_CASES` table |
 | `packages/ui/src/theme.tsx` | `ThemeProvider`, `useTheme`, the `data-theme` contract |
-| `packages/ui/src/motion.ts` | Duration/easing tokens and the reduced-motion branch |
+| `packages/ui/src/motion.ts` | Duration/easing tokens, `useReducedMotion`, `MotionProvider` |
 | `packages/ui/src/primitives/*` | Button, Input, Select, Dialog, Tooltip, Table, Card on shadcn/ui |
 | `packages/ui/src/severity/SeverityBadge.tsx` | Icon + colour + label |
-| `packages/ui/src/numeric/*` | `Measurement`, `Wattage`, `Money` — tabular figures, unit suffixes |
+| `packages/ui/src/numeric/*` | `Measurement`, `Wattage`, `Money` |
+| `packages/ui/src/density.tsx` | `DensityProvider`, `useDensity` |
 | `packages/ui/src/diagram/DimensionLine.tsx` | The primitive the three scales share |
 | `packages/ui/src/diagram/ClearanceDiagram.tsx` | 2D to-scale clearance visual |
 | `packages/ui/src/meter/WattageMeter.tsx` | Consumes `PowerEstimate` |
-| `apps/web/` | Next.js app; `/gallery` route hosting every primitive |
+| `packages/ui/src/manifest.ts` | `PRIMITIVES` — exported manifest the gallery and its coverage test both read |
+| `apps/web/` | Next.js app; `/gallery` route |
+| `apps/web/e2e/` | Playwright specs for everything jsdom cannot see |
 
 ---
 
-## Task 1: Scaffold `apps/web` and `packages/ui`
+## Task 1: Scaffold, and make the gates able to see this plan's code
 
-**Interfaces:** Produces the workspace packages. No exported symbols yet.
+**Interfaces:** Produces the workspace packages and `PRIMITIVES` (empty to start). No component exports yet.
 
-- [ ] **Step 1: Add both packages to the workspace**
+**This is the highest-risk task in the plan and the draft treated it as boilerplate.** Three separate gates would have passed while inspecting none of P5's source.
 
-`apps/web` is a Next.js 15 App Router application. P1 declared `apps/*` in `pnpm-workspace.yaml` and created nothing under it; this is where that is filled in.
+- [ ] **Step 1: Fix the verification harness before writing any component**
 
-- [ ] **Step 2: Write the failing test**
+| File | Defect | Correction |
+|---|---|---|
+| `tsconfig.json` | `include` matches `**/*.ts` only | Add `**/*.tsx`. Every component in the File Structure table is `.tsx` — `pnpm typecheck` would compile **zero** of them |
+| `vitest.config.ts` | `include` matches `**/*.test.ts` only | Add `**/*.test.tsx`. Every Testing Library test in Tasks 3, 5–7, 9–11 would be invisible and the suite would report green |
+| `tsconfig.base.json` | No `jsx` option; `"lib": ["ES2023"]`; `"types": ["node"]` | Add `"jsx": "react-jsx"` and `"DOM"`/`"DOM.Iterable"` to `lib`. `document`, `window`, `matchMedia` and `localStorage` are what Tasks 3, 4 and 8 are built on |
+| `vitest.config.ts` | No `environment` | `jsdom` (or `happy-dom`) for `packages/ui`, `node` elsewhere. Testing Library cannot render otherwise |
 
-`packages/ui/src/no-server-imports.test.ts` — the mirror of the engine's `no-deps.test.ts`. Assert `packages/ui/src` contains no import of `@anvil/db`, `drizzle-orm`, `pg`, or `node:*`.
+- [ ] **Step 2: Install and pin exact versions**
 
-**Expected: FAIL** on "finds source files to check" until `tokens.ts` lands, then PASS.
+React 19.x, Next 15.x, Tailwind 4.x, `@testing-library/react`, `@testing-library/user-event`, `jsdom`, `@playwright/test`, `@axe-core/playwright`. **Pin exact versions** — an unpinned scaffold does not necessarily produce Next 15. Record TypeScript as 5.9.3 or pin the root to 5.7.2; the plan and the lockfile currently disagree.
 
-> This is a guard test. Per AGENTS.md §1 it has no red state to observe — verify it by adding a temporary file importing `drizzle-orm`, watching it fail, and deleting it.
+- [ ] **Step 3: Prove the harness change works — the sentinel**
 
-- [ ] **Step 3: Add the exact commands to AGENTS.md §1**
+Add `packages/ui/src/sentinel.test.tsx` containing one deliberately failing assertion and one `.tsx` component.
 
-`pnpm --filter @anvil/web dev`, `pnpm --filter @anvil/web build`, and whatever the gallery route needs. AGENTS.md §1 requires any command used to be in the table, added in the same commit.
+**Expected: FAIL** — `pnpm test` reports 1 failed, and `pnpm typecheck` reports an error in the `.tsx`. If either reports success, the harness fix is incomplete and every later task's evidence is worthless. Delete the sentinel once both have been observed failing.
 
-- [ ] **Step 4: Full gate and commit**
+> Without this step there is no way to distinguish "the tests pass" from "the tests were never collected." That distinction is the whole point of the task.
+
+- [ ] **Step 4: Write the server-import guard**
+
+`packages/ui/src/no-server-imports.test.ts`. Scan **non-test `.ts` and `.tsx`** recursively. Reject `@anvil/db`, `drizzle-orm`, `pg`, `server-only`, `next/*`, and every Node built-in with and without the `node:` prefix. Also assert none of those appear in `packages/ui/package.json` dependencies.
+
+> A guard test. Per AGENTS.md §1 it has no red state — verify it by adding a temporary `.tsx` importing `drizzle-orm`, watching it fail, and deleting it. **The draft's "expected: FAIL until `tokens.ts` lands" is not satisfiable**: `tokens.ts` is Task 2's output, and AGENTS.md §2 forbids committing with a failing test, so Task 1 could never have completed. `packages/ui/src/manifest.ts` is this task's source sentinel instead.
+
+- [ ] **Step 5: shadcn and fonts**
+
+Create `components.json`. Add licensed WOFF2 assets and `apps/web/app/fonts.ts` using `next/font/local`, applied in `app/layout.tsx`. `packages/ui` consumes the resulting CSS variables and never imports `next/*`.
+
+- [ ] **Step 6: Register every command in AGENTS.md §1**
+
+Exactly these, added in the same commit: `pnpm --filter @anvil/web dev`, `pnpm --filter @anvil/web build`, `pnpm --filter @anvil/web start`, `pnpm --filter @anvil/web e2e`, `pnpm vitest run packages/ui/src`. The draft's *"and whatever the gallery route needs"* is not an exact command and AGENTS.md §1 forbids it.
+
+- [ ] **Step 7:** Run `pnpm lint && pnpm typecheck && pnpm test`. Commit.
 
 ---
 
 ## Task 2: Tokens as data, and the contrast gate
 
-**Interfaces:** Produces `TOKENS`, `type ThemeName = "light" | "dark"`, `contrastRatio(a, b): number`
+**Interfaces:** Produces `TOKENS`, `type ThemeName = "light" | "dark"`, `contrastRatio(a: string, b: string): number`, `oklchHue(hex: string): number`, `CONTRAST_CASES`
 
-**This task is the one that makes the palette trustworthy.** Everything after it inherits whatever this gets right or wrong.
+**This task is what makes the palette trustworthy.** Everything after it inherits whatever this gets right or wrong.
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Write the failing test** — `packages/ui/src/tokens.test.ts`
 
-`packages/ui/src/tokens.test.ts`:
-
-- every token in the table above exists for both themes
-- `contrastRatio(silkscreen, substrate) >= 4.5` in **both** themes
-- `contrastRatio(etch, substrate) >= 4.5` in both themes — secondary text is still text
-- `contrastRatio(pad, substrate) >= 3.0` in both themes — the focus-ring minimum from PRD §16.2
-- every severity colour is at least 3.0 against both `substrate` and `board`
-- **the accent is not confusable with any severity hue** — assert a minimum hue distance between `pad` and each severity colour
-
-That last assertion is the one that encodes a decision rather than a measurement. It is why the accent is gold.
+- `TOKENS` matches PRD §15.2 exactly, both themes — every neutral, the accent, and all ten severity values
+- `CONTRAST_CASES` is an explicit `{ foreground, background, minimum, usage }[]`, and **every entry passes**
+- the table **covers every role**: primary text, secondary text, accent-as-text, focus indicator, and each of the five severities — asserted, so a role cannot be silently omitted
+- `silkscreen` and `etch` ≥ **4.5** against both `substrate` and `board`, both themes
+- every severity ≥ **4.5** against both surfaces in its own theme — **not 3.0.** PRD §15.2 requires 4.5:1 for every semantic colour; the draft asserted 3.0, which is the plan lowering a binding threshold
+- `pad` ≥ **4.5** against both surfaces (it is a link colour, and links are text); the 3:1 minimum applies separately to non-text focus indicators
+- **`pad` is ≥25° from every severity colour in OKLCH hue**, both themes — a named metric with a numeric threshold, not "minimum hue distance." The current palette passes at 31°/33°; a conventional amber fails at 11°, which is what forced `warning` to orange
 
 - [ ] **Step 2: Run it. Watch it fail.** Expected: `Failed to resolve import "./tokens"`.
 
-- [ ] **Step 3: Implement `tokens.ts` and generate `tokens.css`**
+- [ ] **Step 3: Implement `tokens.ts` and the `tokens.css` generator**
 
-Tokens are **data first, CSS second**. The test reads the same values the stylesheet does, so a hand-edited CSS variable that drifts from the token set is impossible.
+Tokens are **data first, CSS second**. `tokens.css` is generated by an exact registered command, never hand-edited.
 
-- [ ] **Step 4: If a contrast assertion fails, change the colour, not the threshold.**
+- [ ] **Step 4: Write the drift guard**
 
-Recorded explicitly because it is the obvious wrong move under time pressure. The values above are a proposal; 4.5:1 is a requirement.
+A test regenerates the CSS in memory and compares it byte-for-byte with the committed `tokens.css`. Without it, "drift is impossible" is false — a checked-in stylesheet can be hand-edited while tests reading only `TOKENS` stay green. Guard test: verify by changing one generated variable on purpose and watching it fail.
 
-- [ ] **Step 5: Full gate and commit**
+- [ ] **Step 5: The raw-hex rule, stated so it can pass**
+
+Assert **no author-written colour literals outside `tokens.ts`**, explicitly exempting the generated `tokens.css`. The draft's "no raw hex anywhere outside `tokens.ts`" was already false when written — `tokens.css` is hex by definition.
+
+- [ ] **Step 6: If a contrast assertion fails, change the colour, not the threshold.** Recorded because it is the obvious wrong move under pressure — and because the draft's own palette failed this test.
+
+- [ ] **Step 7:** Full gate. Commit.
 
 ---
 
 ## Task 3: Theming, and the `data-theme` contract
 
-**Interfaces:** Produces `ThemeProvider`, `useTheme()`
+**Interfaces:** Produces `ThemeProvider`, `useTheme(): { theme: ThemeName; resolved: ThemeName; setTheme(t: ThemeName | "system"): void }`
 
 - [ ] **Step 1: Write the failing test**
 
 - default follows `prefers-color-scheme`
-- an explicit choice stamps `data-theme` on the root element and **overrides the media query in both directions**
+- an explicit choice stamps `data-theme` on the root and **overrides the media query in both directions** — a naive implementation only handles dark→light, so light-preferring users who choose dark get the media query back on reload
 - the choice persists across reload
-- no flash of the wrong theme on first paint — the resolution script runs before hydration
+- Tailwind's dark variant is wired to `[data-theme="dark"]`, not the default `prefers-color-scheme` behaviour, or shadcn primitives will ignore the explicit choice
 
-The two-directions assertion matters: a naive implementation only overrides dark→light, and light-preferring users who choose dark get the media query back on reload.
+- [ ] **Step 2: The pre-hydration bootstrap must satisfy the CSP**
 
-- [ ] **Steps 2–4:** Watch fail, implement, full gate, commit.
+PRD §16.4 forbids `unsafe-inline`, and the conventional no-flash theme script is inline. Use a blocking **external same-origin** script in `<head>`, or a nonce/hash the production CSP accepts. **A unit test cannot prove absence of a first-paint flash** — that assertion belongs in Playwright, checking the first painted frame before hydration.
+
+- [ ] **Steps 3–5:** Watch fail, implement, `pnpm lint && pnpm typecheck && pnpm test`, commit.
 
 ---
 
 ## Task 4: Motion utilities and the reduced-motion path
 
-**Interfaces:** Produces `DURATION`, `EASING`, `useReducedMotion()`, `transition()`
+**Interfaces:** Produces `DURATION`, `EASING`, `useReducedMotion()`, `MotionProvider`, `transition()`
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Enumerate PRD §15.3 — all of it**
 
-- every duration is within the PRD §15.3 range (160–220ms for state changes)
-- `transition()` emits only `transform` and `opacity` — asserting that no returned property triggers layout
+The draft asserted *"every duration is within 160–220ms"*, which contradicts the spec it cites. PRD §15.3 mandates **120ms** filter FLIP, **180ms** panel, **220ms** slot entry, **300ms** digit roll, **400ms** blocker pulse and **~1.2s** guided reveal. 160–220ms applies to **ordinary state changes only**. Every interaction in §15.3 gets an entry with its exact duration, curve and reduced-motion behaviour.
+
+- [ ] **Step 2: Write the failing test**
+
+- `DURATION` and `EASING` have an **exact key set with exact values** — `Object.values(DURATION).every(inRange)` passes for `{}` and asserts nothing
+- `transition()` returns a **non-empty** result for known inputs, and emits no property on the layout-triggering deny list
 - under `prefers-reduced-motion: reduce`, transitions are **removed, not shortened**
-- the reduced branch still changes state — a disabled animation must not disable the interaction
+- **the reduced branch still changes state.** Mount a stateful harness and assert it opens in both motion modes. This is the failure that matters: a component that never opens for reduced-motion users
+- the guided reveal reduces to a **single fade**, not to nothing — PRD §15.3 says so explicitly, and it is the one exception to "remove the transition"
 
-The last one is the failure mode: reduced-motion implementations that gate the state change on the animation completing, so reduced-motion users get a component that never opens.
+- [ ] **Step 3:** `MotionProvider` carries a test and gallery override, since Task 11's toggle cannot work off the media query alone.
 
-- [ ] **Steps 2–4:** Watch fail, implement, full gate, commit.
+- [ ] **Steps 4–6:** Watch fail, implement, full gate, commit.
 
 ---
 
 ## Task 5: The severity system
 
-**Interfaces:** Consumes `Severity` from `@anvil/engine`. Produces `SeverityBadge`, `SEVERITY_META`
+**Interfaces:** Consumes `Severity`, `Finding["downgradedFrom"]` from `@anvil/engine`. Produces `SEVERITY_META`, `SeverityBadge(props: { severity: Severity; downgradedFrom?: Severity }): ReactElement`
 
 - [ ] **Step 1: Write the failing test**
 
-- renders all four severities from `@anvil/engine`'s `Severity` union — **exhaustively, driven off the type**, so adding a fifth severity fails to compile rather than rendering blank
+- `SEVERITY_META` is declared `satisfies Record<Severity, SeverityMeta>` and tests render from `Object.entries(SEVERITY_META)`. **A runtime test cannot be "driven off the type"** — `Severity` is erased at runtime, so a hand-written array silently fails to gain a fifth member. `satisfies` is what makes an added severity a compile error. Verify the guard by deleting one key, running `pnpm typecheck`, observing the error, and restoring it
+- `success` is **not** a severity. PRD §15.2 lists five semantic colours; `Severity` has four members. `SEVERITY_META` covers the four
 - each carries an icon **and** a text label, not colour alone (PRD §16.2)
-- `downgradedFrom` renders a distinct affordance — a finding that *was* a blocker must not look identical to one that never was, because that is the user-visible half of the confidence model and PRD §4.5 leaves it unspecified
+- `downgradedFrom` renders a distinct affordance with **exact accessible copy**, asserted by string — a finding that *was* a blocker must not look identical to one that never was
 - axe reports no violations
 
 > **This closes a gap the experience document flagged.** `docs/experience.md` §16 open question 8 notes that a silently-downgraded blocker is a user-visible behaviour with no designed surface. This is that surface.
@@ -199,14 +246,14 @@ The last one is the failure mode: reduced-motion implementations that gate the s
 
 ## Task 6: Numeric components
 
-**Interfaces:** Produces `Measurement`, `Wattage`, `Money`
+**Interfaces:** Produces `Measurement`, `Wattage`, `Money`. **Note the name collision:** `@anvil/engine` also exports a `Measurement` type. Re-export the engine's as `ClearanceMeasurement` at the call site, or rename this component — a near-duplicate name across packages is the integration risk AGENTS.md §6 calls a defect.
 
 - [ ] **Step 1: Write the failing test**
 
 - tabular figures applied — assert the computed `font-variant-numeric`
-- units render from the field's declared unit, never hardcoded at the call site
-- `Money` takes **integer cents and a currency code** and never a float, matching the project invariant
-- a column of differing values aligns — assert equal advance width across digits
+- units render from the field's declared unit, never hardcoded at the call site — `Measurement` accepts the unit as a prop sourced from schema metadata
+- `Money` takes **integer cents and a currency code**. TypeScript's `number` cannot exclude floats, so it must **reject non-integer cents at runtime** or take a branded `Cents`. A type annotation alone is not the invariant
+- **column alignment is a Playwright assertion, not a jsdom one.** jsdom has no font metrics and reports every advance width as zero, so a jsdom test would pass against a proportional face
 
 - [ ] **Steps 2–4:** Watch fail, implement, full gate, commit.
 
@@ -214,24 +261,27 @@ The last one is the failure mode: reduced-motion implementations that gate the s
 
 ## Task 7: Primitives on shadcn/ui
 
-**Interfaces:** Produces Button, Input, Select, Dialog, Tooltip, Table, Card
+**Interfaces:** Produces Button, Input, Select, Dialog, Tooltip, Table, Card, and `PRIMITIVES` — the exported manifest Task 11's gallery and its coverage test both read
 
-- [ ] **Step 1: Write the failing test** — for each primitive: renders, is keyboard operable, has a visible focus indicator at 3:1, passes axe.
+- [ ] **Step 1: Write the failing test** — for each primitive: renders, is keyboard operable, passes axe.
 
-- [ ] **Step 2: Watch fail. Step 3: Implement against the tokens** — no raw hex anywhere outside `tokens.ts`, asserted by test.
+- [ ] **Step 2:** Map Anvil tokens through Tailwind 4's `@theme inline`, and assert generated shadcn components use those variables and **not** shadcn's default palette. The draft never created this wiring, and shadcn's Tailwind 4 integration does not work without it.
 
-- [ ] **Step 4: Full gate and commit**
+- [ ] **Step 3:** Focus-indicator contrast at 3:1 against adjacent colours is a **Playwright** assertion — it depends on rendered adjacency, which jsdom does not compute.
+
+- [ ] **Step 4:** Full gate. Commit.
 
 ---
 
-## Task 8: The gallery route
+## Task 8: Density modes
 
-**Interfaces:** Produces `/gallery` in `apps/web`
+*(Was Task 11. Moved earlier because the gallery renders both density modes and cannot be built before them.)*
 
-The design system is not reviewable as a test suite. This is the route where a human looks at it.
+**Interfaces:** Produces `DensityProvider`, `useDensity()`
 
-- [ ] Every primitive, every severity, both themes, both density modes, and a reduced-motion toggle.
-- [ ] A contrast readout per token pair, rendered from the same `contrastRatio` the test uses — so the gallery cannot claim a ratio the test would fail.
+- [ ] Two modes per PRD §15.2. Assert spacing tokens change and **font size does not** — density is spacing, not shrinking text below legibility.
+- [ ] **Persistence, which the draft omitted.** PRD §15.2 says density is persisted per user. Test the default, an explicit choice, and survival across reload, behind a storage adapter boundary so P10 can swap in the account-backed one.
+- [ ] Full six-step cycle: failing test, watched red, minimal implementation, watched green, full gate, one commit.
 
 ---
 
@@ -239,11 +289,9 @@ The design system is not reviewable as a test suite. This is the route where a h
 
 **Interfaces:** Produces `DimensionLine`
 
-The device all three scales share: extension lines, arrowheads, the figure on the line.
-
 - [ ] **Step 1: Write the failing test**
 
-- renders to scale — assert the rendered length is proportional to the value across three different inputs
+- renders to scale — assert rendered length is proportional to the value across three different inputs
 - an overrun renders in `blocker` red **and** is labelled, never colour alone
 - figures use tabular mono
 - the SVG carries an accessible text alternative stating both measurements and the difference — a diagram a screen reader cannot convey is decoration
@@ -254,61 +302,107 @@ The device all three scales share: extension lines, arrowheads, the figure on th
 
 ## Task 10: `ClearanceDiagram` and `WattageMeter`
 
-**Interfaces:** Consumes `Finding`, `PowerEstimate` from `@anvil/engine`. Produces `ClearanceDiagram`, `WattageMeter`
+**Interfaces:** Consumes `Finding["measurement"]`, `PowerEstimate`, `estimateTransientPeakW` from `@anvil/engine`. Produces `ClearanceDiagram(props: { measurement: ClearanceMeasurement })`, `WattageMeter(props: { estimate: PowerEstimate; capacityW: number; transientPeakW?: number })`
 
 - [ ] **Step 1: Write the failing tests**
 
 `ClearanceDiagram`:
-- built from the **same numbers the engine ruled on**, passed in — never re-derived, never re-measured. This is the property that makes it unable to disagree with the verdict, and it is the entire argument against a 3D model library
-- a 5mm overrun is legibly visible, not sub-pixel
+- consumes `Finding.measurement` — the operands the predicate compared, passed in. It must **not** parse `detail` prose and must **not** re-read part specs. This is the property that makes it unable to disagree with the verdict, and it is the entire argument against a 3D model library
+- a 5mm overrun is legibly visible, not sub-pixel — **Playwright**, since jsdom computes no geometry
 
 `WattageMeter`:
 - renders `PowerEstimate.breakdown` and the segments sum to `loadW` — P2 pinned that invariant by test specifically so this could rely on it
-- shows draw **against the selected PSU's capacity**, with the headroom band shaded. PCPartPicker shows a bare wattage number, and the figure a user needs is the comparison, not the draw
-- the transient spike from `PSU_TRANSIENT_RISK` is representable
+- shows draw **against the selected PSU's capacity**, with the headroom band shaded. `capacityW` is a prop from the selected PSU; it is not on `PowerEstimate`. PCPartPicker shows a bare wattage number, and the figure a user needs is the comparison
+- the transient spike comes from `estimateTransientPeakW(build)`. **`PSU_TRANSIENT_RISK` is not importable** — it is a module-private `const`; only `POWER_RULES` is exported. Match on `ruleId` if a finding is needed
 
 - [ ] **Steps 2–4:** Watch fail, implement, full gate, commit.
 
 ---
 
-## Task 11: Density modes
+## Task 11: The gallery route
 
-**Interfaces:** Produces `DensityProvider`, `useDensity()`
+*(Was Task 8. Moved after Tasks 9 and 10, whose components it renders, and after Task 8's density modes.)*
 
-- [ ] Two modes per PRD §15.2. Assert spacing tokens change and **font size does not** — density is spacing, not shrinking text below legibility.
+**Interfaces:** Produces `/gallery` in `apps/web`
+
+The design system is not reviewable as a test suite. This is the route where a human looks at it.
+
+- [ ] Every primitive, every severity, both themes, both density modes, and a reduced-motion toggle driven by `MotionProvider`.
+- [ ] **Coverage is asserted, not asserted-by-eye.** A test reads `PRIMITIVES` and fails if any entry has no gallery entry. "Every primitive documented" is otherwise a checkbox nobody can falsify.
+- [ ] A contrast readout per `CONTRAST_CASES` entry, rendered from the same `contrastRatio` the test uses — so the gallery cannot claim a ratio the test would fail.
+- [ ] Full six-step cycle and one commit.
 
 ---
 
 ## Task 12: Accessibility and performance gates
 
-- [ ] axe in CI over the gallery route, zero violations
-- [ ] contrast asserted at 4.5:1 across the full token matrix, both themes
-- [ ] keyboard-only traversal of every primitive, verified by test
-- [ ] reduced-motion verified by test, not by inspection
-- [ ] no layout-triggering animation properties anywhere, asserted
-- [ ] `apps/web` first-load JS budget measured and asserted, the way P2 measures its bundle — PRD §16.1 allows 250KB and the engine already occupies 12.7KB of it
+- [ ] axe over `/gallery` via `@axe-core/playwright`, zero violations. **jsdom axe is not sufficient** — colour-contrast and other layout-dependent checks are skipped there, so a jsdom run would report clean while proving nothing about the thing this plan spent Task 2 on.
+- [ ] Keyboard-only traversal of every primitive, in a real browser.
+- [ ] Reduced-motion verified by emulating the media feature, not by reading the code.
+- [ ] No layout-triggering animation properties anywhere — scanning TS, TSX, authored CSS, keyframes and the generated production CSS.
+- [ ] Zero external font requests, asserted from the Playwright network log.
+- [ ] **`@anvil/ui` package bundle budget**, measured and asserted the way P2 measures its own.
+- [ ] **The `/builder` route budget belongs to P7, not here.** PRD §16.1's 250KB figure is for the builder route, which P5 never creates. The gallery deliberately imports every component and is not a valid proxy for it. P7 measures the real route's client chunks after `next build`.
+- [ ] **Every guard in this task needs a recorded red-state procedure** — the deliberate violation and its exact expected error. Per AGENTS.md §1 a guard is green on every commit it will ever see, so "watch it fail" is not satisfiable as written and adding it after the fact proves nothing.
+- [ ] Full six-step cycle and one commit.
 
 ---
 
 ## Definition of Done
 
-- [ ] All 12 tasks committed
-- [ ] Every primitive documented in the gallery, both themes, both densities
-- [ ] Contrast automated-tested at 4.5:1 in both themes
-- [ ] Severity never conveyed by colour alone, asserted by test
-- [ ] `downgradedFrom` has a designed, tested surface
-- [ ] Reduced-motion verified by disabling motion, not by reading the code
-- [ ] Zero layout-triggering animation properties
-- [ ] `packages/ui` imports nothing server-only, verified by test
-- [ ] Fonts self-hosted; no third-party font requests in the network log
-- [ ] First-load JS measured against the §16.1 budget
+Each item names the test or command that proves it. An item that cannot be mechanically checked is one that gets ticked without being true.
+
+- [ ] All 12 tasks committed, one commit each
+- [ ] `pnpm lint && pnpm typecheck && pnpm test` green on a clean checkout
+- [ ] The Task 1 sentinel was observed failing in **both** `pnpm typecheck` and `pnpm test` before deletion — proving the gates can see `.tsx` at all
+- [ ] `TOKENS` matches PRD §15.2 exactly — `tokens.test.ts`
+- [ ] Every `CONTRAST_CASES` entry passes, and the table covers every role — `tokens.test.ts`
+- [ ] `tokens.css` matches its generator byte-for-byte — drift guard, verified by deliberate violation
+- [ ] Severity never conveyed by colour alone, all four rendered from `SEVERITY_META` — `severity.test.tsx`
+- [ ] `downgradedFrom` renders its designed surface with the exact accessible copy asserted
+- [ ] Reduced motion removes transitions **and** the state change still occurs — stateful harness test
+- [ ] Zero layout-triggering animation properties across TS, TSX, authored CSS, keyframes and generated CSS
+- [ ] `packages/ui` imports nothing server-only — guard verified by deliberate violation
+- [ ] Zero external font requests — Playwright network assertion
+- [ ] axe over `/gallery` reports zero violations — `@axe-core/playwright`
+- [ ] Gallery covers every entry in `PRIMITIVES` — coverage test
+- [ ] `@anvil/ui` bundle measured against its stated budget
 - [ ] No `any` in any exported signature
-- [ ] PRD §15.2 amended to record the typography decision as shipped
+- [ ] Every correction this plan's execution discovered written back into this file
+
+---
+
+## Review corrections, 2026-08-03
+
+The draft was reviewed before Task 1, as it instructed. Roughly forty defects; the ones that changed the plan's shape:
+
+**Would have produced green gates that inspected nothing** — `tsconfig.json` and `vitest.config.ts` matched `.ts` only, so no `.tsx` source or test would have been typechecked or run; `tsconfig.base.json` had no `jsx` option and no `DOM` lib. Now Task 1 Steps 1 and 3, with a sentinel that must be watched failing.
+
+**Task 1 could not have completed** — its guard test was specified to fail until Task 2's `tokens.ts` existed, while AGENTS.md §2 forbids committing with a failing test.
+
+**The plan lowered a binding threshold** — Task 2 asserted severity contrast at 3.0 where PRD §15.2 requires 4.5. Three lines below the rule "change the colour, not the threshold."
+
+**The proposed palette failed its own test** — dark `etch` at 4.09:1 and 3.74:1. Fixed in PRD §15.2.
+
+**Severity could not be theme-shared** — the luminance ranges do not overlap.
+
+**"Full token matrix at 4.5:1" was unsatisfiable** — adjacent surfaces are 1.09:1 by design.
+
+**The motion allow-list contradicted PRD §15.3** — which requires colour crossfades, and durations from 120ms to 1.2s.
+
+**Task 8 depended on Tasks 9–11** — gallery and density swapped.
+
+**Task 12 measured a route P5 never creates** — the `/builder` budget moved to P7.
+
+**Three prerequisites were outside P5's ownership** — PRD §15.2 values, `Finding.measurement` and `estimateTransientPeakW`, and the `Facet` registry row.
+
+**Tasks 8, 11 and 12 had no TDD cycle or commit step**, and fonts, `components.json` and Tailwind 4 `@theme inline` wiring had a DoD line but no owning task.
 
 ---
 
 ## Notes for P6 and P7
 
-- `ClearanceDiagram` is the primitive; **the elevation view is not built here.** It composes multiple clearances at once and therefore depends on `solveLayout` from P2 Task 10, not just on this component. `docs/experience.md` §16 open question 5b assigns it to P7 with P5 owning the primitive.
-- `WattageMeter` consumes `PowerEstimate` directly. If P7 needs a different shape, that is a change to P2's contract and belongs there — not a second meter.
-- The aggregate verdict surface (`docs/experience.md` §16 open question 5a — reporting checks *run* and *not yet run*, rather than a bare "no issues found") is **not in this plan.** It needs a PRD §9.3 amendment first. Flagged so it is not silently dropped.
+- `ClearanceDiagram` is the primitive; **the elevation view is not built here.** It composes multiple clearances and depends on `solveLayout` from P2 Task 10. `docs/experience.md` §16 open question 5b assigns it to P7 with P5 owning the primitive.
+- `WattageMeter` consumes `PowerEstimate` plus a `capacityW` prop. If P7 needs a different shape, that is a change to P2's contract and belongs there — not a second meter.
+- The aggregate verdict surface (`docs/experience.md` §16 open question 5a) is **not in this plan.** It needs a PRD §9.3 amendment first. Flagged so it is not silently dropped.
+- **`docs/interfaces.md` must be updated in the same commit as every task that exports a symbol** (AGENTS.md §6). P5 produces roughly 25 exports; the registry currently carries four rows for `@anvil/ui`. No draft task mentioned this.
