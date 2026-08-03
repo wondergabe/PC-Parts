@@ -1,4 +1,5 @@
 import type { Rule } from "../types";
+import { CLEARANCE_RULES } from "./clearance";
 import { PLATFORM_RULES } from "./platform";
 
 /**
@@ -8,4 +9,4 @@ import { PLATFORM_RULES } from "./platform";
  * rules outside a caller's subset, and the runner tests register temporary
  * rules here and restore it afterwards.
  */
-export const ALL_RULES: Rule[] = [...PLATFORM_RULES];
+export const ALL_RULES: Rule[] = [...PLATFORM_RULES, ...CLEARANCE_RULES];

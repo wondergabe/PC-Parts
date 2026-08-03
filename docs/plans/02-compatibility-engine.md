@@ -1783,7 +1783,7 @@ git commit -m "feat(engine): add platform compatibility rules"
 
 This is the task that justifies the product. PRD §2.1 identifies physical clearance as the failure class existing tools miss, and these twelve rules are the concrete answer. **Every measurement rule needs an exact-fit boundary test** — a 170mm cooler in a 170mm case must pass and 171mm must fail. Off-by-one here produces false blockers, which PRD §6 principle 2 treats as worse than missed warnings.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/clearance.test.ts`:
 ```ts
@@ -1909,14 +1909,79 @@ describe("clearance rule quality", () => {
 
 Three cases in that table are worth reading closely, because each encodes a decision rather than a measurement. `CLEARANCE_COOLER_HEIGHT` must ignore AIO coolers, whose `heightMm` describes the block, not a tower. `GPU_LENGTH_WITH_FANS` must stay silent when the card doesn't fit at all — otherwise the user gets two findings for one problem, and PRD §9.3 requires one finding per real fault. And `MEM_MODULE_HEIGHT` must ignore coolers that don't overhang the memory slots at all.
 
-- [ ] **Step 2: Run the test to verify it fails**
+> **Corrections, found while implementing.**
+>
+> **1. ⚠ The test and the implementation contradict each other on `PSU_FORM_FACTOR`,
+> and the test would have reinstated a false blocker.** The case table asserts
+> that an SFX supply in an ATX-only case **fires**; A10 in the revision list
+> above, and the implementation written directly below it, both say it must
+> **not** — SFX and SFX-L supplies ship with an ATX adapter bracket and mount in
+> any ATX bay.
+>
+> The implementation is right and the test is wrong. Had the test been taken as
+> the specification, the fix would have been to delete the A10 branch, which
+> re-creates exactly the false blocker revision 2 removed — on a build that
+> assembles fine, for the failure mode PRD §6 principle 2 calls the worst this
+> engine has. Corrected to `fires: false`, plus a case for SFX-L, plus the
+> genuinely impossible direction (a full-size ATX supply in an SFX-only case)
+> which is what the rule actually exists to catch and which the plan never tested.
+>
+> **2. `radiatorSupport` is a relation array, not an object.** The helper
+> `mountsFor` uses `Object.entries(support)` and `mounts.map(([, mount]) => …)`,
+> and `RADIATOR_MOUNT_SUPPORT` uses `Object.values(...)`. The schema defines
+> `radiatorSupport` as `{ position, sizes, maxThicknessMm }[]`, so all three are
+> filters and maps over an array.
+>
+> **3. `sizes` holds strings, not numbers.** It is a `textArray`, so
+> `mount.sizes.includes(sizeMm)` compares `string[]` against a number and never
+> matches, and `available.sort((a, b) => a - b)` is arithmetic on strings.
+> Compare with `String(sizeMm)` and convert with `.map(Number)` before sorting.
+>
+> **4. `oneOf` needs a mutable copy** — same `readonly` issue as Task 5, on
+> `motherboardSupport` and `psuFormFactorSupport`.
+>
+> **5. The two stray `]` from Task 5 recur** in the quality tests, at
+> `byId("CLEARANCE_COOLER_HEIGHT")]` and `byId("CLEARANCE_GPU_LENGTH")]`.
+>
+> **6. `build.memory[0]!` is a non-null assertion** — forbidden, as Task 5.
+> Destructure `const [first, ...rest] = build.memory` and reduce over `rest`.
+>
+> **7. Rules whose two fixes constrain *different* fields need an explicit
+> return type.** `evaluate: (build) => { … }` infers the fixes array as a union
+> in which each branch carries the other's key as `key?: undefined`, and
+> `undefined` is not assignable to the index signature on
+> `Fix["constraints"]`. It fails on `FORM_FACTOR_MB_CASE`,
+> `CLEARANCE_GPU_LENGTH` and `CLEARANCE_COOLER_HEIGHT` — and *only* those three,
+> because every other rule's fixes happen to share a constraint key, which is
+> why Task 5 never hit it. Annotating `evaluate: (build): RuleResult | null =>`
+> restores contextual typing and the union never forms. **Apply this to every
+> rule in Tasks 7–11 rather than waiting for it to bite.**
+>
+> **Two things deliberately left alone**, so a later reader does not mistake
+> them for oversights:
+>
+> - `MB_DIMENSIONS_CASE` emits `constraints: { dimensionsMm: { lte: limit } }`,
+>   but `dimensionsMm` is a `json` field holding `{ width, depth }`. P7 cannot
+>   filter a JSON column with a numeric `lte`. It typechecks because
+>   `Fix["constraints"]` is `Record<string, …>`, so nothing catches it. The
+>   constraint vocabulary needs a way to address a subfield before P7 can
+>   consume this one — flagged rather than invented here, since P7 owns how
+>   constraints are applied.
+> - `RADIATOR_THICKNESS` picks the deepest mount **among those accepting the
+>   radiator's size**, which is A12 as far as this rule can go. The case schema
+>   also has `cagesBlockFrontRadiator`, so a front mount can be present and
+>   unusable — but deciding that requires knowing whether drives are installed,
+>   which is composition. **Task 10 owns it**; that is precisely the "independent
+>   case maxima do not compose" problem.
+
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/clearance.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./clearance.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/clearance.ts`:
 ```ts
@@ -2283,7 +2348,7 @@ export const CLEARANCE_RULES: Rule[] = [
 
 Two rules deliberately stay silent when a more specific rule owns the fault: `GPU_LENGTH_WITH_FANS` when the card doesn't fit at all, and `RADIATOR_THICKNESS` when no mount takes the radiator in the first place. Without that, one physical problem generates two findings and the user has to work out that they're the same thing.
 
-- [ ] **Step 4: Register the rules**
+- [x] **Step 4: Register the rules**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -2295,14 +2360,14 @@ import { PLATFORM_RULES } from "./platform.js";
 export const ALL_RULES: Rule[] = [...PLATFORM_RULES, ...CLEARANCE_RULES];
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 ```bash
 pnpm vitest run packages/engine/src
 ```
 Expected: PASS, including the Task 3 baseline still reporting zero findings for `aBuild()`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/rules
