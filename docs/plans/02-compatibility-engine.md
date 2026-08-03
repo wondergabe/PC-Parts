@@ -4549,14 +4549,14 @@ describe("advisory rule quality", () => {
 
 That last test enforces PRD §9.3 mechanically: technical vocabulary belongs in `detail`, never in the headline a first-time builder reads first.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/advisory.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./advisory.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/advisory.ts`:
 ```ts
@@ -4774,11 +4774,35 @@ export const ADVISORY_RULES: Rule[] = [
 
 `EOL_SOCKETS` and `NO_OC_CHIPSETS` are hardcoded lists that go stale. That is acceptable for INFO-severity rules and would not be for a BLOCKER — the cost of being wrong is a slightly-off hint, not a rejected build. Review them each hardware generation.
 
-- [ ] **Step 4: Add the two case fields**
+> **Corrections, found while implementing.**
+>
+> 1. **⚠ `CASE_AIRFLOW_RESTRICTED` calls `estimateLoad` and declares two fields.**
+>    Eight undeclared reads, the same shape as Task 7 and Task 10. It spreads
+>    `LOAD_ESTIMATE_READS` now.
+> 2. **`M2_GEN_DOWNGRADE` compared against `m2Slots[0]`.** A drive does not
+>    necessarily occupy the first slot — Task 8 exists because of that. Slot
+>    assignment is not reachable from here, so it compares against the **best**
+>    slot on the board instead, which is the conservative reading: it never
+>    claims a downgrade the user could avoid by moving the drive. A first-slot
+>    comparison would report a slowdown that does not exist.
+> 3. **`key` instead of `slotKey`** in the m2Slots test fixture — fifth
+>    appearance of that drift.
+> 4. **Non-null assertions** throughout.
+>
+> **Step 4 is already done** — `case.frontPanelMaterial` exists in P1 and the
+> fixture already sets it.
+>
+> **The jargon test was rewritten.** As specified it builds one arbitrary build
+> and loops every rule over it, so almost every rule returns no finding and the
+> assertion body never executes — it passes without checking anything. It now
+> runs each rule against the case table entry that actually makes it fire, so
+> every title is really inspected.
+
+- [x] **Step 4: Add the two case fields**
 
 `case.frontPanelMaterial` — `enumOf(["Mesh","Tempered glass","Steel","Acrylic"])`, not a blocker field. Add to P1's case definition and PRD Appendix A. Add `frontPanelMaterial: "Mesh"` to `aCase`.
 
-- [ ] **Step 5: Register, run, commit**
+- [x] **Step 5: Register, run, commit**
 
 ```ts
 export const ALL_RULES: Rule[] = [

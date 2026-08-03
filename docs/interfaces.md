@@ -83,7 +83,7 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `STORAGE_RULES` | `Rule[]` — 4 BLOCKER + 6 WARNING; owns M.2 slot assignment | P2.8 | built | P2.3 |
 | `ELECTRICAL_RULES` | `Rule[]` — 3 BLOCKER + 4 WARNING; two are no-POST failures | P2.9 | built | P2.3 |
 | `LAYOUT_RULES` | `Rule[]` — `CASE_LAYOUT_FEASIBILITY` (BLOCKER), `RADIATOR_VRM_CONFLICT` (WARNING) | P2.10 | built | P2.3 |
-| `ADVISORY_RULES` | `Rule[]` | P2.11 | planned | P2.3 |
+| `ADVISORY_RULES` | `Rule[]` — 10 INFO + 2 OPTIMIZATION | P2.11 | built | P2.3 |
 
 ## `@anvil/solver` — owned by P8
 

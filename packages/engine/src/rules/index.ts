@@ -1,4 +1,5 @@
 import type { Rule } from "../types";
+import { ADVISORY_RULES } from "./advisory";
 import { CLEARANCE_RULES } from "./clearance";
 import { ELECTRICAL_RULES } from "./electrical";
 import { LAYOUT_RULES } from "./layout";
@@ -20,4 +21,5 @@ export const ALL_RULES: Rule[] = [
   ...STORAGE_RULES,
   ...ELECTRICAL_RULES,
   ...LAYOUT_RULES,
+  ...ADVISORY_RULES,
 ];
