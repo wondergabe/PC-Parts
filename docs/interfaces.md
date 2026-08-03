@@ -29,7 +29,7 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `toZod` | `(category) => z.ZodObject` | P1.5 | built | P3, P4 |
 | `toDrizzleTable` | `(category) => PgTable` | P1.6 | built | P1.9 |
 | `toChildTables` | `(category) => Record<string, PgTable>` | P1.6 | built | P1.9, P3 |
-| `Facet` | range \| select \| toggle union | P1.7 | built | **P6** |
+| `Facet` | range \| select \| multiselect \| toggle union | P1.7 | built | **P6** |
 | `toFacets` | `(category) => Facet[]` | P1.7 | built | P6 |
 | `cpu`, `gpu`, `motherboard`, `memory`, `storage`, `psu`, `pcCase`, `cooler` | `CategoryDef` instances | P1.8 | built | P2, P3, P6, P8 |
 | `Cpu`, `Gpu`, `Motherboard`, `Memory`, `Storage`, `Psu`, `PcCase`, `Cooler` | row types | P1.8 | built | **P2** |
