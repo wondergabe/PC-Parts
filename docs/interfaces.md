@@ -6,34 +6,36 @@ Update this file **in the same commit** that adds or changes an exported symbol.
 
 Status: `planned` = specified but not yet built · `built` = implemented and tested.
 
+**P1 is complete** — every `@anvil/schema` symbol below is built and covered by tests, and `packages/db` generates migrations from them.
+
 ---
 
 ## `@anvil/schema` — owned by P1
 
 | Symbol | Signature | Task | Status | Consumed by |
 |---|---|---|---|---|
-| `toSnakeCase` | `(name: string) => string` | P1.2 | planned | P1.6 |
-| `FieldMeta`, `NumericMeta` | interfaces | P1.3 | planned | all category defs |
-| `IntField`, `FloatField`, `TextField`, `BoolField`, `EnumField<V>`, `JsonField<T>` | interfaces | P1.3 | planned | P2 |
-| `AnyField` | union of the above | P1.3 | planned | P1.4, P1.6, P1.7 |
-| `Confidence` | `"VERIFIED" \| "EXTRACTED" \| "INFERRED"` | P1.3 | planned | P2, P3 |
-| `int`, `float`, `text`, `bool`, `enumOf`, `json`, `textArray`, `relation` | field builders, `<const O>` generics | P1.3 | planned | all category defs |
-| `TextArrayField`, `RelationField`, `ScalarField` | child-table and native-array field kinds (B1) | P1.3 | planned | P1.6 |
-| `CategoryDef<F>` | `{ id, label, tableName, fields }` | P1.4 | planned | P1.5–P1.7, P3 |
-| `defineCategory` | `<const F>(def: CategoryDef<F>) => CategoryDef<F>` | P1.4 | planned | all category defs |
-| `FieldType<F>` | field → value type | P1.4 | planned | P1.4 |
-| `InferSpec<C>` | category → row type | P1.4 | planned | **P2**, P3, P6, P8 |
-| `blockerFields` | `(category: CategoryDef) => string[]` | P1.4 | planned | P2, P3 deploy gate |
-| `toZod` | `(category) => z.ZodObject` | P1.5 | planned | P3, P4 |
-| `toDrizzleTable` | `(category) => PgTable` | P1.6 | planned | P1.9 |
-| `toChildTables` | `(category) => Record<string, PgTable>` | P1.6 | planned | P1.9, P3 |
-| `Facet` | range \| select \| toggle union | P1.7 | planned | **P6** |
-| `toFacets` | `(category) => Facet[]` | P1.7 | planned | P6 |
-| `cpu`, `gpu`, `motherboard`, `memory`, `storage`, `psu`, `pcCase`, `cooler` | `CategoryDef` instances | P1.8 | planned | P2, P3, P6, P8 |
-| `Cpu`, `Gpu`, `Motherboard`, `Memory`, `Storage`, `Psu`, `PcCase`, `Cooler` | row types | P1.8 | planned | **P2** |
-| `SOCKETS`, `FORM_FACTORS`, `PSU_FORM_FACTORS`, … | `as const` value arrays | P1.8 | planned | P2 predicates, P3 extraction prompts |
-| `CATEGORIES` | `Record<string, CategoryDef>` | P1.8 | planned | P2, P3, P6 |
-| `CategoryId` | `keyof typeof CATEGORIES` | P1.8 | planned | P2 |
+| `toSnakeCase` | `(name: string) => string` | P1.2 | built | P1.6 |
+| `FieldMeta`, `NumericMeta` | interfaces | P1.3 | built | all category defs |
+| `IntField`, `FloatField`, `TextField`, `BoolField`, `EnumField<V>`, `JsonField<T>` | type aliases (not interfaces — they cannot extend both the optional-flag and required-flag shapes) | P1.3 | built | P2 |
+| `AnyField` | union of the above | P1.3 | built | P1.4, P1.6, P1.7 |
+| `Confidence` | `"VERIFIED" \| "EXTRACTED" \| "INFERRED"` | P1.3 | built | P2, P3 |
+| `int`, `float`, `text`, `bool`, `enumOf`, `json`, `textArray`, `relation` | field builders, `<const O>` generics | P1.3 | built | all category defs |
+| `TextArrayField`, `RelationField`, `ScalarField` | child-table and native-array field kinds (B1) | P1.3 | built | P1.6 |
+| `CategoryDef<F>` | `{ id, label, tableName, fields }` | P1.4 | built | P1.5–P1.7, P3 |
+| `defineCategory` | `<const F>(def: CategoryDef<F>) => CategoryDef<F>` | P1.4 | built | all category defs |
+| `FieldType<F>` | field → value type | P1.4 | built | P1.4 |
+| `InferSpec<C>` | category → row type | P1.4 | built | **P2**, P3, P6, P8 |
+| `blockerFields` | `(category: CategoryDef) => string[]` | P1.4 | built | P2, P3 deploy gate |
+| `toZod` | `(category) => z.ZodObject` | P1.5 | built | P3, P4 |
+| `toDrizzleTable` | `(category) => PgTable` | P1.6 | built | P1.9 |
+| `toChildTables` | `(category) => Record<string, PgTable>` | P1.6 | built | P1.9, P3 |
+| `Facet` | range \| select \| toggle union | P1.7 | built | **P6** |
+| `toFacets` | `(category) => Facet[]` | P1.7 | built | P6 |
+| `cpu`, `gpu`, `motherboard`, `memory`, `storage`, `psu`, `pcCase`, `cooler` | `CategoryDef` instances | P1.8 | built | P2, P3, P6, P8 |
+| `Cpu`, `Gpu`, `Motherboard`, `Memory`, `Storage`, `Psu`, `PcCase`, `Cooler` | row types | P1.8 | built | **P2** |
+| `SOCKETS`, `FORM_FACTORS`, `PSU_FORM_FACTORS`, … | `as const` value arrays | P1.8 | built | P2 predicates, P3 extraction prompts |
+| `CATEGORIES` | `Record<string, CategoryDef>` | P1.8 | built | P2, P3, P6 |
+| `CategoryId` | `keyof typeof CATEGORIES` | P1.8 | built | P2 |
 
 > `pcCase` is exported under that name because `case` is a reserved word. Its `id` is `"case"`.
 
@@ -41,7 +43,7 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 
 | Symbol | Signature | Task | Status | Consumed by |
 |---|---|---|---|---|
-| `SPEC_TABLES` | `Record<CategoryId, PgTable>` | P1.9 | planned | P3, P4 |
+| `SPEC_TABLES` | `Record<CategoryId, PgTable>` | P1.9 | built | P3, P4 |
 
 ## `@anvil/engine` — owned by P2
 

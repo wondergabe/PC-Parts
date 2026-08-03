@@ -32,3 +32,6 @@ coverage/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# drizzle-kit journal churn; migrations themselves are committed
+packages/db/migrations/meta/_journal.json

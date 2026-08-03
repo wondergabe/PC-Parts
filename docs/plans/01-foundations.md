@@ -47,7 +47,7 @@ Every task's requirements implicitly include this section.
 
 | File | Responsibility |
 |---|---|
-| `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts` | Workspace root config |
+| `package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts` | Workspace root config |
 | `.github/workflows/ci.yml` | Typecheck, lint, test on every push |
 | `packages/schema/src/fields.ts` | Field primitive types + builder functions |
 | `packages/schema/src/category.ts` | `defineCategory`, `InferSpec<T>`, `CategoryDef` |
@@ -69,7 +69,7 @@ Tests are colocated as `*.test.ts` beside each source file (Vitest default).
 ## Task 1: Workspace scaffold and CI
 
 **Files:**
-- Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts`, `.npmrc`, `.gitignore`
+- Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts`, `.npmrc`, `.gitignore`
 - Create: `.github/workflows/ci.yml`
 - Create: `packages/schema/package.json`, `packages/schema/tsconfig.json`, `packages/schema/src/index.ts`
 - Test: `packages/schema/src/smoke.test.ts`
@@ -109,7 +109,7 @@ engine-strict=true
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --build --force",
+    "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check .",
     "lint:fix": "biome check --write ."
   },
@@ -120,6 +120,17 @@ engine-strict=true
   }
 }
 ```
+
+`tsconfig.json` — the root project the typecheck script compiles. **Separate from `tsconfig.base.json`**: the base holds shared compiler options that packages extend, this one selects the files to check.
+
+```json
+{
+  "extends": "./tsconfig.base.json",
+  "include": ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts", "*.config.ts"]
+}
+```
+
+> **Correction found during implementation.** Revision 1 used `tsc --build --force`, which fails with `TS5083: Cannot read file tsconfig.json` because `--build` requires a root project. `--build` also implies project references and `composite: true`, which conflicts with the `noEmit: true` these packages need — they publish TypeScript source directly and never emit declarations. Plain `tsc -p` over a root project that globs every package is the correct shape here.
 
 `tsconfig.base.json`:
 ```json
@@ -243,8 +254,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # No `version:` — it conflicts with package.json's `packageManager`.
       - uses: pnpm/action-setup@v4
-        with: { version: 9 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
@@ -299,8 +310,24 @@ describe("toSnakeCase", () => {
 
   it("handles trailing acronyms and digits", () => {
     expect(toSnakeCase("tdpW")).toBe("tdp_w");
+    expect(toSnakeCase("pptW")).toBe("ppt_w");
+  });
+
+  it("separates trailing digits, which are a qualifier", () => {
     expect(toSnakeCase("bays25")).toBe("bays_25");
+    expect(toSnakeCase("bays35")).toBe("bays_35");
+  });
+
+  it("keeps embedded digits attached, because they are part of the token", () => {
     expect(toSnakeCase("m2Slots")).toBe("m2_slots");
+    expect(toSnakeCase("usb3Headers")).toBe("usb3_headers");
+  });
+
+  it("handles the real field names the categories use", () => {
+    expect(toSnakeCase("maxGpuLengthWithFrontFanMm")).toBe("max_gpu_length_with_front_fan_mm");
+    expect(toSnakeCase("cagesBlockFrontRadiator")).toBe("cages_block_front_radiator");
+    expect(toSnakeCase("epsConnectorsRequired")).toBe("eps_connectors_required");
+    expect(toSnakeCase("sidePanelClearanceMm")).toBe("side_panel_clearance_mm");
   });
 
   it("is idempotent on already-snake input", () => {
@@ -325,10 +352,15 @@ Expected: FAIL — `Failed to resolve import "./naming.js"`.
  * column name. This is the ONLY place this conversion may happen.
  */
 export function toSnakeCase(name: string): string {
-  return name
-    .replace(/([a-z])([A-Z])/g, "$1_$2")
-    .replace(/([a-zA-Z])(\d)/g, "$1_$2")
-    .toLowerCase();
+  return (
+    name
+      // Trailing digit qualifier: bays25 -> bays_25
+      .replace(/([a-zA-Z])(\d+)$/, "$1_$2")
+      // camelCase boundary. Digits count as word characters on the left so
+      // that m2Slots splits at 2|S rather than at m|2.
+      .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+      .toLowerCase()
+  );
 }
 ```
 
@@ -339,7 +371,17 @@ pnpm vitest run packages/schema/src/naming.test.ts
 ```
 Expected: PASS, 4 tests.
 
-Note: `m2Slots` → `m2_slots` works because the `m` and `2` boundary is consumed before the `2`/`S` boundary is examined; verify the test confirms this rather than assuming it.
+> **Correction found during implementation.** Revision 1 used a single
+> `([a-zA-Z])(\d)` rule and claimed `m2Slots` → `m2_slots` "because the `m`
+> and `2` boundary is consumed first." It does not — it produces `m_2slots`.
+> The test caught it.
+>
+> Digits mean two different things in these field names and need two rules:
+> **trailing digits are a qualifier** and separate (`bays25` → `bays_25`,
+> 2.5-inch drive bays), while **embedded digits are part of the token** and
+> stay attached (`m2Slots` → `m2_slots` — M.2 is the connector's name, not
+> "m" followed by "2"). Collapsing them into one rule breaks the second case,
+> and `m2_slots` is a column the compatibility engine queries by name.
 
 - [ ] **Step 5: Commit**
 
@@ -572,7 +614,13 @@ export function relation<const O extends Omit<RelationField, "kind">>(
 }
 ```
 
-The `const` type parameters are load-bearing. Without them TypeScript widens `nullable: true` to `boolean`, and `InferSpec` in Task 4 can no longer distinguish nullable fields. The type-level test in Step 1 guards this.
+> **Two corrections found during implementation**, both by running the gate.
+>
+> **1. Interfaces cannot extend both `FieldMeta` and `FieldBase`.** `blocker?: boolean` and `blocker: boolean` are not identical, which is `TS2320`. The flags are now stripped and re-added via a `WithFlags<T>` helper, and the field types are type aliases rather than interfaces. Vitest passed the whole time — only `pnpm typecheck` caught it.
+>
+> **2. The `& O` return type cannot be dropped.** Letting TypeScript infer from `{ kind, ...defaults, ...o }` looks cleaner and is wrong: over a generic `O` the compiler produces an *intersection* rather than an override, so `blocker: false & true` reduces to `never`. The explicit `IntField & O` works because `IntField.blocker` is plain `boolean` and `boolean & true` is `true`.
+>
+> **What `const` actually buys.** Verified by removing it and re-running typecheck: it is required for `enumOf` and `textArray`, where value arrays otherwise widen (`"AM5" | "LGA1851"` becomes `string`, and the error message says so). It is *not* required for the boolean flags — the `& O` intersection already preserves those. Applied uniformly anyway so a future value array cannot silently lose its literals.
 
 - [ ] **Step 4: Run the test**
 
@@ -686,8 +734,8 @@ export function defineCategory<const F extends Record<string, AnyField>>(
   return def;
 }
 
-/** Maps a single field definition to the TypeScript type of its value. */
-export type FieldType<F> = F extends EnumField<infer V>
+/** Maps a single scalar field definition to the TypeScript type of its value. */
+export type ScalarType<F> = F extends EnumField<infer V>
   ? V
   : F extends JsonField<infer T>
     ? T
@@ -699,12 +747,47 @@ export type FieldType<F> = F extends EnumField<infer V>
           ? boolean
           : never;
 
-/** The row type for a category: every field, with nullable fields widened to include null. */
-export type InferSpec<C extends CategoryDef> = {
-  [K in keyof C["fields"]]: C["fields"][K] extends { nullable: true }
-    ? FieldType<C["fields"][K]> | null
-    : FieldType<C["fields"][K]>;
+/** Applies nullability to a scalar field's value type. */
+type WithNull<F> = F extends { nullable: true } ? ScalarType<F> | null : ScalarType<F>;
+
+/**
+ * The row type of a `relation()` child table.
+ *
+ * `-readonly` is deliberate. The builders use `const` type parameters, which
+ * make every key readonly — correct for the definition, wrong for the row it
+ * describes. Without it consumers get `{ readonly pcieGen: number }` and
+ * cannot construct a row.
+ */
+export type ChildRow<F extends Record<string, ScalarField>> = {
+  -readonly [K in keyof F]: WithNull<F[K]>;
 };
+
+export type FieldType<F> = F extends RelationField ? ChildRow<F["fields"]>[] : ScalarType<F>;
+
+/**
+ * The row type for a category: every field, with nullable fields widened to
+ * include null and relations expanded to arrays of their child row type.
+ */
+export type InferSpec<C extends CategoryDef> = {
+  -readonly [K in keyof C["fields"]]: C["fields"][K] extends RelationField
+    ? ChildRow<C["fields"][K]["fields"]>[]
+    : WithNull<C["fields"][K]>;
+};
+
+> **Two corrections found during implementation.**
+>
+> **1. `relation()` must return `O & { kind }`, not `RelationField & O`.** Every
+> other builder intersects with its field type, but `RelationField.fields` is
+> declared `Record<string, ScalarField>` — intersecting drags that index
+> signature into the result, so `ChildRow` maps over `string` rather than the
+> real field names and every child column resolves to `never`.
+>
+> **2. Mapped types need `-readonly`.** `const` type parameters make every key
+> of a definition readonly. Correct for the definition, wrong for the row type
+> it produces: without the modifier `InferSpec` yields
+> `{ readonly pcieGen: number }`, which no consumer can construct.
+>
+> Both were invisible to `pnpm test` and caught only by `pnpm typecheck`.
 
 /**
  * Field names that feed BLOCKER compatibility rules. These require VERIFIED
@@ -1974,6 +2057,24 @@ Expected: all pass.
 git add packages/db packages/engine
 git commit -m "feat(db): assemble drizzle schema from category definitions"
 ```
+
+---
+
+## Corrections found while implementing Tasks 5–9
+
+Recorded here so a future reader knows the plan was executed, not just written.
+
+**Import specifiers carry no `.js` extension.** The plan used `./category.js` throughout, which TypeScript accepts under `moduleResolution: "Bundler"` — but drizzle-kit loads the schema module through a CJS require that cannot resolve a `.js` specifier pointing at a `.ts` file, and fails with `Cannot find module './category.js'`. Bundler resolution does not require the extension, so it is omitted everywhere.
+
+**drizzle-kit needs top-level named table exports.** Exporting only `SPEC_TABLES: Record<string, Table>` produces `0 tables, nothing to migrate` — drizzle-kit inspects a module's exported values and does not traverse into objects. `packages/db/src/schema.ts` therefore exports each table individually (`cpus`, `motherboards`, `motherboardM2Slots`, …) and builds the lookup records from those consts.
+
+**`@types/node` and `"types": ["node"]` are required.** The engine's zero-dependency test reads its own `package.json`, which needs `node:fs` and `import.meta.url`. Without the types the base config resolves neither.
+
+**Tests cannot index the table records directly.** `noUncheckedIndexedAccess` makes `SPEC_TABLES.cpu` possibly-undefined, which drizzle's `getTableName` rejects. Tests use a small `specTable(id)` helper that throws on a miss — which is also a better failure message than a type error.
+
+**CI specified the pnpm version twice and failed every run.** `pnpm/action-setup@v4` errors with `Multiple versions of pnpm specified` when `with: { version: 9 }` is set alongside `packageManager` in `package.json`. The `with:` block is removed; `packageManager: "pnpm@9.15.4"` is the single source of truth, and it pins the patch version where a floating `version: 9` did not.
+
+Worth noting *how* this was found: the Definition of Done below requires the gate to pass "locally **and in CI**", and only the local half was ever checked. The workflow triggers on `pull_request`, so it had genuinely never executed until P1's PR was opened — the first CI run in the repository's history was also its first failure. A green local gate is not evidence about CI, and this plan's own checklist said so.
 
 ---
 
