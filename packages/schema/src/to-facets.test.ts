@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineCategory } from "./category.js";
-import { bool, enumOf, int, json, relation, text, textArray } from "./fields.js";
-import { toFacets } from "./to-facets.js";
+import { defineCategory } from "./category";
+import { bool, enumOf, int, json, relation, text, textArray } from "./fields";
+import { toFacets } from "./to-facets";
 
 const example = defineCategory({
   id: "example",

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { CategoryDef } from "./category.js";
-import type { AnyField, ScalarField } from "./fields.js";
+import type { CategoryDef } from "./category";
+import type { AnyField, ScalarField } from "./fields";
 
 function scalarToZod(field: ScalarField): z.ZodTypeAny {
   let base: z.ZodTypeAny;

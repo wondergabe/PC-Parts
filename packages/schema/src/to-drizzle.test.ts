@@ -1,9 +1,9 @@
 import { getTableColumns, getTableName } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineCategory } from "./category.js";
-import { bool, enumOf, float, int, json, relation, text, textArray } from "./fields.js";
-import { toChildTables, toDrizzleTable } from "./to-drizzle.js";
+import { defineCategory } from "./category";
+import { bool, enumOf, float, int, json, relation, text, textArray } from "./fields";
+import { toChildTables, toDrizzleTable } from "./to-drizzle";
 
 const example = defineCategory({
   id: "example",

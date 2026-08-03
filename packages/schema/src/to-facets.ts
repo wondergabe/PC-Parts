@@ -1,4 +1,4 @@
-import type { CategoryDef } from "./category.js";
+import type { CategoryDef } from "./category";
 
 export type Facet =
   | { field: string; label: string; unit?: string; type: "range" }

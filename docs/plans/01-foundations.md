@@ -2060,6 +2060,20 @@ git commit -m "feat(db): assemble drizzle schema from category definitions"
 
 ---
 
+## Corrections found while implementing Tasks 5–9
+
+Recorded here so a future reader knows the plan was executed, not just written.
+
+**Import specifiers carry no `.js` extension.** The plan used `./category.js` throughout, which TypeScript accepts under `moduleResolution: "Bundler"` — but drizzle-kit loads the schema module through a CJS require that cannot resolve a `.js` specifier pointing at a `.ts` file, and fails with `Cannot find module './category.js'`. Bundler resolution does not require the extension, so it is omitted everywhere.
+
+**drizzle-kit needs top-level named table exports.** Exporting only `SPEC_TABLES: Record<string, Table>` produces `0 tables, nothing to migrate` — drizzle-kit inspects a module's exported values and does not traverse into objects. `packages/db/src/schema.ts` therefore exports each table individually (`cpus`, `motherboards`, `motherboardM2Slots`, …) and builds the lookup records from those consts.
+
+**`@types/node` and `"types": ["node"]` are required.** The engine's zero-dependency test reads its own `package.json`, which needs `node:fs` and `import.meta.url`. Without the types the base config resolves neither.
+
+**Tests cannot index the table records directly.** `noUncheckedIndexedAccess` makes `SPEC_TABLES.cpu` possibly-undefined, which drizzle's `getTableName` rejects. Tests use a small `specTable(id)` helper that throws on a miss — which is also a better failure message than a type error.
+
+---
+
 ## Definition of Done
 
 - [ ] `pnpm lint`, `pnpm typecheck`, and `pnpm test` all pass locally and in CI

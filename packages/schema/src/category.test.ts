@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import { type InferSpec, blockerFields, defineCategory } from "./category.js";
-import { bool, enumOf, int, json, relation, text, textArray } from "./fields.js";
+import { type InferSpec, blockerFields, defineCategory } from "./category";
+import { bool, enumOf, int, json, relation, text, textArray } from "./fields";
 
 const example = defineCategory({
   id: "example",

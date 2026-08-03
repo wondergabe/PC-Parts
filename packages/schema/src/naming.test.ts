@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toSnakeCase } from "./naming.js";
+import { toSnakeCase } from "./naming";
 
 describe("toSnakeCase", () => {
   it("converts camelCase", () => {

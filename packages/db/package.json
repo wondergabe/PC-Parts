@@ -1,0 +1,14 @@
+{
+  "name": "@anvil/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/schema.ts",
+  "exports": { ".": "./src/schema.ts" },
+  "scripts": { "generate": "drizzle-kit generate" },
+  "dependencies": {
+    "@anvil/schema": "workspace:*",
+    "drizzle-orm": "^0.38.2"
+  },
+  "devDependencies": { "drizzle-kit": "^0.30.1" }
+}

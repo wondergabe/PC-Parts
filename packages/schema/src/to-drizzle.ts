@@ -7,9 +7,9 @@ import {
   text as pgText,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { CategoryDef } from "./category.js";
-import type { ScalarField } from "./fields.js";
-import { toSnakeCase } from "./naming.js";
+import type { CategoryDef } from "./category";
+import type { ScalarField } from "./fields";
+import { toSnakeCase } from "./naming";
 
 /*
  * Drizzle's column builders are not expressible as a single union without

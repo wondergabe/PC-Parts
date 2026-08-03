@@ -9,7 +9,7 @@ import type {
   ScalarField,
   TextArrayField,
   TextField,
-} from "./fields.js";
+} from "./fields";
 
 export interface CategoryDef<F extends Record<string, AnyField> = Record<string, AnyField>> {
   /** Stable slug, e.g. "cpu". Used in URLs and as the part.category value. */

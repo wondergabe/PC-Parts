@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import { bool, enumOf, float, int, json, relation, text, textArray } from "./fields.js";
+import { bool, enumOf, float, int, json, relation, text, textArray } from "./fields";
 
 describe("field builders", () => {
   it("defaults blocker and nullable to false", () => {
