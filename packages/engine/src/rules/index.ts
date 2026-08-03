@@ -1,10 +1,11 @@
 import type { Rule } from "../types";
+import { PLATFORM_RULES } from "./platform";
 
 /**
- * Every compatibility rule. Populated by Tasks 5–11.
+ * Every compatibility rule. Extended by Tasks 6–11.
  *
  * Deliberately mutable: the runner reads it to resolve `supersededBy` against
  * rules outside a caller's subset, and the runner tests register temporary
  * rules here and restore it afterwards.
  */
-export const ALL_RULES: Rule[] = [];
+export const ALL_RULES: Rule[] = [...PLATFORM_RULES];

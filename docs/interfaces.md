@@ -74,7 +74,8 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `STANDARD_WATTAGES` | `readonly number[]` | P2.4 | built | P8 |
 | `MountPosition`, `Assignment`, `Conflict`, `Feasibility` | layout solver types | P2.10 | planned | **P7** renders the assignment |
 | `solveLayout` | `(build) => Feasibility` — the only place independent case maxima are composed | P2.10 | planned | P2 layout rules, **P8** |
-| `PLATFORM_RULES`, `CLEARANCE_RULES`, `POWER_RULES`, `STORAGE_RULES`, `ELECTRICAL_RULES`, `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.5–2.11 | planned | P2.3 |
+| `PLATFORM_RULES` | `Rule[]` — 6 BLOCKER platform rules | P2.5 | built | P2.3 |
+| `CLEARANCE_RULES`, `POWER_RULES`, `STORAGE_RULES`, `ELECTRICAL_RULES`, `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.6–2.11 | planned | P2.3 |
 
 ## `@anvil/solver` — owned by P8
 

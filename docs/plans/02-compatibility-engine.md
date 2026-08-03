@@ -1349,7 +1349,7 @@ git commit -m "feat(engine): add system power estimation model"
 - Produces: `PLATFORM_RULES: Rule[]` — 6 rules: `SOCKET_CPU_MB`, `COOLER_SOCKET_SUPPORT`, `MEM_TYPE_MATCH`, `MEM_SLOT_COUNT`, `MEM_CAPACITY_MAX`, `GRAPHICS_PRESENT`
 - **Do not implement `MEM_CHANNEL_CONFIG`.** It was deleted in revision 2 (A5) because it is wrong — three DIMMs on a dual-channel CPU work fine. The performance note lives in Task 9 as `MEM_ASYMMETRIC_POPULATION` (INFO).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/platform.test.ts`:
 ```ts
@@ -1453,14 +1453,14 @@ describe("platform rule quality", () => {
 
 The last test looks pedantic and is the one that prevents a silent correctness bug. A rule that reads `cpu.maxMemoryGb` without declaring it will happily emit BLOCKER on unverified data, defeating the gating in Task 3 — and nothing else would catch it.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/platform.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./platform.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/platform.ts`:
 ```ts
@@ -1691,7 +1691,55 @@ export const PLATFORM_RULES: Rule[] = [
 
 Read the `detail` strings as product copy, not as log messages. "This processor doesn't fit this motherboard" is aimed squarely at First Build Fiona from PRD §5.1; the socket names live in the sentence that follows. The non-null assertions are safe because `requires` gates every rule before `evaluate` runs.
 
-- [ ] **Step 4: Register the rules**
+> **Corrections, found while implementing.** The third one applies to every
+> remaining task in this plan, not just this one.
+>
+> 1. **Two syntax errors in the test snippet.** `evaluateRule(build, byId("SOCKET_CPU_MB")])`
+>    and `evaluateRule(build, byId(rule)])` both carry a stray `]`. Neither parses.
+> 2. **`constraints.oneOf` needs a mutable copy.** `oneOf: cpu.specs.memoryTypes`
+>    fails to typecheck — the schema infers `readonly ("DDR4" | "DDR5")[]` from
+>    the `as const` values array, and `Fix["constraints"]` declares `oneOf?: string[]`.
+>    Spread it: `[...cpu.specs.memoryTypes]`.
+> 3. **⚠ `build.cpu!` does not lint, anywhere.** Biome's recommended set enables
+>    `lint/style/noNonNullAssertion`, and this plan uses that spelling in every
+>    predicate it writes — Tasks 5 through 11. Confirmed by running it:
+>    `× Forbidden non-null assertion` on both assertions in `SOCKET_CPU_MB`
+>    before the rest of the file was written.
+>
+>    **The pattern that replaces it**, used by every rule from here on:
+>
+>    ```ts
+>    evaluate: (build) => {
+>      const { cpu, motherboard: mb } = build;
+>      if (!cpu || !mb) return null;
+>      // …
+>    }
+>    ```
+>
+>    The guard is unreachable — `requires` already gated it — but it costs two
+>    lines, states the precondition where a reader needs it, and degrades to
+>    "no finding" rather than a thrown `TypeError` if a future caller ever
+>    invokes a predicate directly. Prefer it to relaxing the lint rule: a
+>    silently-absent slot in a rules engine should not produce a crash on the
+>    builder route.
+> 4. **"Expected: PASS" understates the count.** 31 tests, not the 17 `it` blocks
+>    the snippet implies, having added: a registry-completeness check, an
+>    explicit assertion that `MEM_CHANNEL_CONFIG` is absent (A5 is a decision
+>    worth a regression test, not just a comment), a parts-named check, and the
+>    two below.
+> 5. **The `reads` assertion covered one rule.** AGENTS.md §4 requires it on
+>    *every* rule — a per-rule invariant checked on a single rule is not
+>    checked. All six are pinned, plus a test asserting the expectation table
+>    itself covers every registered rule, so adding a seventh rule without
+>    declaring its reads fails rather than passing unnoticed.
+>
+>    Declarations are also only worth what the runner does with them, so one
+>    test closes the loop end to end: unverify `motherboard.socket`, and
+>    `SOCKET_CPU_MB` must come back `WARNING` with `downgradedFrom: "BLOCKER"`.
+>    The runner tests prove gating works on synthetic rules; this proves it on a
+>    real one whose `reads` were written by hand.
+
+- [x] **Step 4: Register the rules**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -1702,14 +1750,14 @@ import { PLATFORM_RULES } from "./platform.js";
 export const ALL_RULES: Rule[] = [...PLATFORM_RULES];
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 ```bash
 pnpm vitest run packages/engine/src
 ```
 Expected: PASS. The baseline test from Task 3 must still report zero findings for `aBuild()` — if it doesn't, a rule is wrong, not the fixture.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/rules
