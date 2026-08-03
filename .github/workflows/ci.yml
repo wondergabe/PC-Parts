@@ -10,9 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # No `version:` here on purpose. pnpm/action-setup errors out when the
+      # version is specified in two places, and package.json's `packageManager`
+      # field is the one npm, corepack and pnpm itself already read. Pinning it
+      # there also pins the patch (9.15.4), which a floating `version: 9` does not.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version: 22

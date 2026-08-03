@@ -254,8 +254,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # No `version:` — it conflicts with package.json's `packageManager`.
       - uses: pnpm/action-setup@v4
-        with: { version: 9 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
@@ -2071,6 +2071,10 @@ Recorded here so a future reader knows the plan was executed, not just written.
 **`@types/node` and `"types": ["node"]` are required.** The engine's zero-dependency test reads its own `package.json`, which needs `node:fs` and `import.meta.url`. Without the types the base config resolves neither.
 
 **Tests cannot index the table records directly.** `noUncheckedIndexedAccess` makes `SPEC_TABLES.cpu` possibly-undefined, which drizzle's `getTableName` rejects. Tests use a small `specTable(id)` helper that throws on a miss — which is also a better failure message than a type error.
+
+**CI specified the pnpm version twice and failed every run.** `pnpm/action-setup@v4` errors with `Multiple versions of pnpm specified` when `with: { version: 9 }` is set alongside `packageManager` in `package.json`. The `with:` block is removed; `packageManager: "pnpm@9.15.4"` is the single source of truth, and it pins the patch version where a floating `version: 9` did not.
+
+Worth noting *how* this was found: the Definition of Done below requires the gate to pass "locally **and in CI**", and only the local half was ever checked. The workflow triggers on `pull_request`, so it had genuinely never executed until P1's PR was opened — the first CI run in the repository's history was also its first failure. A green local gate is not evidence about CI, and this plan's own checklist said so.
 
 ---
 
