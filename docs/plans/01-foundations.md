@@ -614,7 +614,13 @@ export function relation<const O extends Omit<RelationField, "kind">>(
 }
 ```
 
-The `const` type parameters are load-bearing. Without them TypeScript widens `nullable: true` to `boolean`, and `InferSpec` in Task 4 can no longer distinguish nullable fields. The type-level test in Step 1 guards this.
+> **Two corrections found during implementation**, both by running the gate.
+>
+> **1. Interfaces cannot extend both `FieldMeta` and `FieldBase`.** `blocker?: boolean` and `blocker: boolean` are not identical, which is `TS2320`. The flags are now stripped and re-added via a `WithFlags<T>` helper, and the field types are type aliases rather than interfaces. Vitest passed the whole time — only `pnpm typecheck` caught it.
+>
+> **2. The `& O` return type cannot be dropped.** Letting TypeScript infer from `{ kind, ...defaults, ...o }` looks cleaner and is wrong: over a generic `O` the compiler produces an *intersection* rather than an override, so `blocker: false & true` reduces to `never`. The explicit `IntField & O` works because `IntField.blocker` is plain `boolean` and `boolean & true` is `true`.
+>
+> **What `const` actually buys.** Verified by removing it and re-running typecheck: it is required for `enumOf` and `textArray`, where value arrays otherwise widen (`"AM5" | "LGA1851"` becomes `string`, and the error message says so). It is *not* required for the boolean flags — the `& O` intersection already preserves those. Applied uniformly anyway so a future value array cannot silently lose its literals.
 
 - [ ] **Step 4: Run the test**
 

@@ -26,6 +26,8 @@ Never write "run the tests." Use these verbatim.
 Rules:
 
 - **Always state the expected outcome before running.** "Expected: FAIL with `Failed to resolve import`." Then run it and compare. A test that fails for the wrong reason is not a red test — it's a broken test.
+- **`pnpm test` does not validate type-level assertions.** Vitest strips types and runs the JavaScript, so a file full of wrong `expectTypeOf` assertions reports a clean pass. Only `pnpm typecheck` enforces them. Never treat a green `pnpm test` as evidence that a type contract holds — verified on 2026-08-02, where a deliberately broken `expectTypeOf` still showed "12 passed".
+- **A type-level test you have not watched fail is not a test.** Type assertions are silently satisfiable in ways runtime assertions are not. Break the implementation, confirm `pnpm typecheck` reports an error, then restore.
 - **Never report a command's result you did not run.** Paste real output.
 - Vitest `-t` matches test *names*, not files. Use it to isolate; never rely on it to prove a suite passes.
 - If a command is not in this table and you need it, add it here in the same commit.
