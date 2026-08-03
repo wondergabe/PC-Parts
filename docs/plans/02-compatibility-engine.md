@@ -115,7 +115,7 @@ This plan therefore implements **30 BLOCKER, 16 WARNING, 8 INFO, and 2 OPTIMIZAT
 - Consumes: `InferSpec`, category types from `@anvil/schema` (type-only)
 - Produces: `Severity`, `Confidence`, `PartOf<S>`, `Build`, `Finding`, `Fix`, `FieldRef`, `Rule`, `RuleResult`
 
-- [ ] **Step 1: Add dev dependencies**
+- [x] **Step 1: Add dev dependencies**
 
 `packages/engine/package.json` — `dependencies` stays empty, which the P1 Task 9 test already enforces:
 
@@ -135,7 +135,7 @@ This plan therefore implements **30 BLOCKER, 16 WARNING, 8 INFO, and 2 OPTIMIZAT
 }
 ```
 
-- [ ] **Step 2: Write the failing purity test**
+- [x] **Step 2: Write the failing purity test**
 
 `packages/engine/src/purity.test.ts`:
 ```ts
@@ -184,7 +184,7 @@ describe("engine purity", () => {
 
 This is the plan's most important test and it looks like housekeeping. The engine ships to the browser on the builder route under a 250KB budget (PRD §16.1), and one careless `import { z } from "zod"` months from now silently blows it. Determinism matters for the same reason it matters in P8 — identical input must produce identical findings, or the golden corpus in Task 10 becomes flaky and stops being trusted.
 
-- [ ] **Step 3: Run the test to verify it fails**
+- [x] **Step 3: Run the test to verify it fails**
 
 ```bash
 pnpm install
@@ -192,20 +192,45 @@ pnpm vitest run packages/engine/src/purity.test.ts
 ```
 Expected: FAIL on "finds source files to check" — only `index.ts` exists and the glob finds it, so this may pass; the meaningful failure arrives once `types.ts` lands. Confirm the suite runs.
 
-- [ ] **Step 4: Write the core types**
+> **Correction, found while implementing.** It passed, 3/3 — and the step as
+> written has no way to fail, because a guard test asserts a *constraint* rather
+> than a behaviour. There is no red state to observe: `index.ts` was already
+> clean, and adding `types.ts` keeps it clean, so this test is green on every
+> commit it will ever see. The instruction "run it to verify it fails" is not
+> satisfiable here, and ticking it on a green run would record a step nobody
+> performed.
+>
+> What was done instead, and what every future guard test in this plan should
+> do: **violate the constraint on purpose and watch the guard bite.** A
+> temporary `purity-probe.ts` containing a runtime `import fc from "fast-check"`
+> and a `Date.now()` call failed both checks, each naming the offending file and
+> import, and was then deleted. That is the guard-test equivalent of the red
+> step, and it is the only thing that distinguishes a working guard from a
+> regex that matches nothing.
+
+- [x] **Step 4: Write the core types**
 
 `packages/engine/src/types.ts`:
+> **Correction, found while implementing.** This snippet originally declared its
+> own `CategoryId` union. `docs/interfaces.md` assigns that symbol to **P1.8**,
+> and AGENTS.md §6 says the owner defines it and everyone else imports — so the
+> engine re-exports P1's rather than forking a second copy.
+>
+> P1's version was too loose to import as-is: `CATEGORIES` was annotated
+> `Record<string, CategoryDef>`, which widened `keyof typeof CATEGORIES` to
+> plain `string`. Fixed at the owner (`satisfies` instead of an annotation), not
+> worked around here. See the `fix(schema)` commit preceding this task.
+
 ```ts
 import type {
-  Cooler, Cpu, Gpu, Memory, Motherboard, PcCase, Psu, Storage,
+  CategoryId, Cooler, Cpu, Gpu, Memory, Motherboard, PcCase, Psu, Storage,
 } from "@anvil/schema";
 
 export type Severity = "BLOCKER" | "WARNING" | "INFO" | "OPTIMIZATION";
 export type Confidence = "VERIFIED" | "EXTRACTED" | "INFERRED";
 
-export type CategoryId =
-  | "cpu" | "cooler" | "motherboard" | "memory"
-  | "storage" | "gpu" | "psu" | "case";
+/** Re-exported from `@anvil/schema`, which owns it (P1.8). */
+export type { CategoryId };
 
 /** One selected part, with per-field provenance for confidence gating. */
 export interface PartOf<S> {
@@ -315,14 +340,14 @@ export const COMPLETE_BUILD_CATEGORIES: CategoryId[] = [
 ];
 ```
 
-- [ ] **Step 5: Run the test**
+- [x] **Step 5: Run the test**
 
 ```bash
 pnpm vitest run packages/engine/src/purity.test.ts
 ```
 Expected: PASS, 3 tests. The `@anvil/schema` import is `import type`, so the external-import check passes.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine
@@ -349,7 +374,7 @@ git commit -m "feat(engine): add core types and purity guard tests"
 
 The fixtures are exported from the package, not confined to tests. P7's builder tests and P8's solver tests both need realistic build objects, and one shared factory set is what stops three subtly different notions of "a valid build" appearing across three plans.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/build.test.ts`:
 ```ts
@@ -435,14 +460,14 @@ describe("device counting", () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/build.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./build.js"`.
 
-- [ ] **Step 3: Write the accessors**
+- [x] **Step 3: Write the accessors**
 
 `packages/engine/src/build.ts`:
 ```ts
@@ -520,7 +545,40 @@ export function bayCounts(build: Build): { small: number; large: number } {
 }
 ```
 
-- [ ] **Step 4: Write the fixtures**
+- [x] **Step 4: Write the fixtures**
+
+> **Correction, found while implementing. The snippet below is wrong in eight
+> places and must not be copied verbatim.** It was written against an assumed
+> schema; P1 built a different one. Measured against the real definitions:
+>
+> | Category | Drift |
+> |---|---|
+> | `cpu` | missing `supportedModuleClasses` (a **blocker** field) and `releaseNotes` |
+> | `gpu` | missing `connectorTypes`; `outputs` is a `textArray` of plain strings, not `{type, version, count}` objects |
+> | `motherboard` | invents `rearIo`; missing `cpuSupport` and `shippedBiosVersion`; the m2 child key is `slotKey`, not `key`; `supportedSpeedsMts` is a `textArray` of strings, not numbers |
+> | `memory` | invents `registered`; missing `moduleClass` (a **blocker** field) |
+> | `psu` | missing `connectorTypes`; `connectors` is a relation **array** of `{type, count}`, not a keyed object |
+> | `case` | invents `fanMounts`; missing `sidePanelClearanceMm`, `cagesBlockFrontRadiator`, `lightingConnector`, `frontPanelMaterial`; `radiatorSupport` is a relation **array** of `{position, sizes, maxThicknessMm}`, not an object keyed by position |
+>
+> Two of those are blocker fields, and two are relations modelled as the wrong
+> shape entirely — which would have propagated into every rule in Tasks 6–8 that
+> reads a radiator mount or a PSU connector.
+>
+> **The root cause is the `as Cpu` cast on each factory, and it must be removed.**
+> A cast makes any of the drift above compile silently. The implemented version
+> spells out every field and pins the generic — `verified<Cpu>("cpu", {…})` —
+> because that combination is what makes `pnpm typecheck` catch drift in *both*
+> directions. This was verified rather than assumed:
+>
+> - Deleting a required field → `TS2322: PartOf<{…}> is not assignable to PartOf<Cpu>` ✓
+> - Adding a field that does not exist → **not caught** with the generic inferred,
+>   because inference skips excess-property checking. With `verified<Cpu>` written
+>   explicitly the literal becomes contextually typed and it fails with
+>   `TS2353: 'inventedField' does not exist in type 'Cpu'` ✓
+>
+> That asymmetry is the whole reason this drift survived being written down. A
+> fixture set that only catches *missing* fields cannot catch an *invented* one,
+> and three of the six drifts above are invented fields.
 
 `packages/engine/src/testing/fixtures.ts`:
 ```ts
@@ -669,14 +727,14 @@ export function aBuild(overrides: Partial<Build> = {}): Build {
 
 `aBuild()` must return a build with **zero findings**. Every rule test in Tasks 5–9 works by breaking exactly one thing, so if the baseline is not clean the failures are meaningless. Task 3 Step 7 asserts this.
 
-- [ ] **Step 5: Run the test**
+- [x] **Step 5: Run the test**
 
 ```bash
 pnpm vitest run packages/engine/src/build.test.ts
 ```
 Expected: PASS, 9 tests.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/build.ts packages/engine/src/build.test.ts packages/engine/src/testing
@@ -698,7 +756,35 @@ git commit -m "feat(engine): add build accessors and shared test fixtures"
   - `evaluate(build: Build, rules?: Rule[]): Finding[]` — severity-ordered
   - `ALL_RULES: Rule[]` — starts empty, filled by Tasks 5–9
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
+
+> **Corrections, found while implementing.** Four, none of which affect the
+> design — but the first two stop the snippets compiling, so they matter to
+> anyone copying them.
+>
+> 1. **The test snippet uses `ALL_RULES` in the `supersededBy` block but never
+>    imports it.** Add `import { ALL_RULES } from "./rules/index"`.
+> 2. **The runner snippet calls `COMPLETE_BUILD_CATEGORIES` in `applies()` but
+>    only imports types from `./types`.** It is a value, so it needs a value
+>    import alongside the `import type` line.
+> 3. **"Expected: PASS, 8 tests" is wrong** — the file as written has 8 `it`
+>    blocks in the `evaluate` describe alone, plus 4 for `supersededBy` and 2 for
+>    `phase`. The implemented version has **19**, having added: a tie-break test
+>    proving equal-severity findings sort by `ruleId` (without it the
+>    determinism test passes even if the secondary sort is deleted), a case
+>    where an *unrequested* owner stays silent and the dependent must survive,
+>    an `on_complete` rule firing on a GPU-less build, and two for `evaluateRule`
+>    — which the plan produces and the registry lists, but which the snippet
+>    never tests.
+> 4. **`index.ts` still held P1's `ENGINE_PACKAGE_VERSION` placeholder.** Nothing
+>    imported it; replaced wholesale by Step 6.
+>
+> The A2 mechanism was verified by removing it rather than by reading it:
+> replacing the `suppressionOnly` lookup with an empty array fails exactly the
+> two subset tests and no others. A suppression net that has only been seen
+> green would not distinguish a working runner from one that ignores
+> `supersededBy` entirely whenever the owner sits outside the subset — which is
+> every rule test in Tasks 5–11.
 
 `packages/engine/src/runner.test.ts`:
 ```ts
@@ -843,14 +929,14 @@ describe("phase", () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/runner.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./runner.js"`.
 
-- [ ] **Step 3: Write the runner**
+- [x] **Step 3: Write the runner**
 
 `packages/engine/src/runner.ts`:
 ```ts
@@ -957,7 +1043,7 @@ export function evaluateRule(build: Build, rule: Rule): Finding[] {
 
 The secondary sort on `ruleId` is what makes the determinism test meaningful — without it, equal-severity findings would come back in registry order, and reordering the registry would silently break the golden corpus.
 
-- [ ] **Step 4: Create the empty registry**
+- [x] **Step 4: Create the empty registry**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -967,14 +1053,14 @@ import type { Rule } from "../types.js";
 export const ALL_RULES: Rule[] = [];
 ```
 
-- [ ] **Step 5: Run the test**
+- [x] **Step 5: Run the test**
 
 ```bash
 pnpm vitest run packages/engine/src/runner.test.ts
 ```
 Expected: PASS, 8 tests.
 
-- [ ] **Step 6: Export the public API**
+- [x] **Step 6: Export the public API**
 
 `packages/engine/src/index.ts` (replacing the P1 placeholder):
 ```ts
@@ -988,7 +1074,7 @@ export * from "./types.js";
 
 `./power.js` does not exist until Task 4; add that line then. Export the rest now.
 
-- [ ] **Step 7: Add the clean-baseline test**
+- [x] **Step 7: Add the clean-baseline test**
 
 `packages/engine/src/baseline.test.ts`:
 ```ts
@@ -1005,7 +1091,7 @@ describe("fixture baseline", () => {
 
 Run it now (it passes trivially against an empty registry) and keep it green through every subsequent task. The moment a new rule fires on `aBuild()`, either the rule or the fixture is wrong, and this catches it immediately rather than at Task 10.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add packages/engine/src
@@ -1029,7 +1115,7 @@ git commit -m "feat(engine): add rule runner with confidence gating"
 
 Implements PRD §10.3 exactly. Consumed by the power rules in Task 7 and rendered as the live wattage meter in P7 (PRD §15.4), so the `breakdown` is part of the contract, not a debugging aid — the meter shows where the watts go.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/power.test.ts`:
 ```ts
@@ -1115,14 +1201,14 @@ describe("counting inputs", () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/power.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./power.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/power.ts`:
 ```ts
@@ -1203,21 +1289,46 @@ export function estimateLoad(build: Build): PowerEstimate {
 
 Note the `overhead: 15` is charged even on an empty build. That is intentional and matches PRD §10.3 — USB peripherals and headroom draw power regardless of what's selected — and the "partial build" test pins it so a later refactor can't quietly drop it.
 
-- [ ] **Step 4: Run the test**
+> **Corrections, found while implementing.**
+>
+> 1. **"Expected: PASS, 12 tests" is wrong** — the file as written has 12 `it`
+>    blocks, and the implemented version has **15**, having added: an air cooler
+>    charging zero pump draw, `fanCount` on an empty build, and a purity check
+>    that evaluating twice yields an identical estimate.
+> 2. **The chipset-tier test asserted only the middle tier.** `expect(…
+>    breakdown.motherboard).toBe(40)` on the default B850 board passes even if
+>    both `HIGH_END_CHIPSETS` and `ENTRY_CHIPSETS` are deleted, because 40 is the
+>    fallback. It now pins all three tiers — `X870E` → 50, `B850` → 40,
+>    `A620` → 30 — which is the behaviour the test's own name claims.
+>
+> **⚠ Carry this into Task 7.** `estimateLoad` transitively reads **eight
+> fields across six categories**: `cpu.pptW`, `gpu.tbpW`, `gpu.recommendedPsuW`,
+> `memory.moduleCount`, `storage.formFactor`, `storage.interface`,
+> `case.includedFans`, `cooler.fanCount`, `cooler.type` and
+> `motherboard.chipset`. Any power rule that calls it **must declare every one
+> of those in its `reads`**, not just the obvious `psu.wattage`.
+>
+> AGENTS.md §4 invariant 4 makes an undeclared read the highest-severity bug
+> class in this engine precisely because it fails silently: the rule keeps
+> emitting BLOCKER on data the gate never checked, and nothing looks wrong. A
+> transitive read set behind a helper call is the easiest possible way to
+> introduce one, and this plan has five rules in Task 7 that call this helper.
+
+- [x] **Step 4: Run the test**
 
 ```bash
 pnpm vitest run packages/engine/src/power.test.ts
 ```
 Expected: PASS, 12 tests.
 
-- [ ] **Step 5: Add power to the public API**
+- [x] **Step 5: Add power to the public API**
 
 Add to `packages/engine/src/index.ts`:
 ```ts
 export * from "./power.js";
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/power.ts packages/engine/src/power.test.ts packages/engine/src/index.ts
@@ -1238,7 +1349,7 @@ git commit -m "feat(engine): add system power estimation model"
 - Produces: `PLATFORM_RULES: Rule[]` — 6 rules: `SOCKET_CPU_MB`, `COOLER_SOCKET_SUPPORT`, `MEM_TYPE_MATCH`, `MEM_SLOT_COUNT`, `MEM_CAPACITY_MAX`, `GRAPHICS_PRESENT`
 - **Do not implement `MEM_CHANNEL_CONFIG`.** It was deleted in revision 2 (A5) because it is wrong — three DIMMs on a dual-channel CPU work fine. The performance note lives in Task 9 as `MEM_ASYMMETRIC_POPULATION` (INFO).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/platform.test.ts`:
 ```ts
@@ -1342,14 +1453,14 @@ describe("platform rule quality", () => {
 
 The last test looks pedantic and is the one that prevents a silent correctness bug. A rule that reads `cpu.maxMemoryGb` without declaring it will happily emit BLOCKER on unverified data, defeating the gating in Task 3 — and nothing else would catch it.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/platform.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./platform.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/platform.ts`:
 ```ts
@@ -1580,7 +1691,55 @@ export const PLATFORM_RULES: Rule[] = [
 
 Read the `detail` strings as product copy, not as log messages. "This processor doesn't fit this motherboard" is aimed squarely at First Build Fiona from PRD §5.1; the socket names live in the sentence that follows. The non-null assertions are safe because `requires` gates every rule before `evaluate` runs.
 
-- [ ] **Step 4: Register the rules**
+> **Corrections, found while implementing.** The third one applies to every
+> remaining task in this plan, not just this one.
+>
+> 1. **Two syntax errors in the test snippet.** `evaluateRule(build, byId("SOCKET_CPU_MB")])`
+>    and `evaluateRule(build, byId(rule)])` both carry a stray `]`. Neither parses.
+> 2. **`constraints.oneOf` needs a mutable copy.** `oneOf: cpu.specs.memoryTypes`
+>    fails to typecheck — the schema infers `readonly ("DDR4" | "DDR5")[]` from
+>    the `as const` values array, and `Fix["constraints"]` declares `oneOf?: string[]`.
+>    Spread it: `[...cpu.specs.memoryTypes]`.
+> 3. **⚠ `build.cpu!` does not lint, anywhere.** Biome's recommended set enables
+>    `lint/style/noNonNullAssertion`, and this plan uses that spelling in every
+>    predicate it writes — Tasks 5 through 11. Confirmed by running it:
+>    `× Forbidden non-null assertion` on both assertions in `SOCKET_CPU_MB`
+>    before the rest of the file was written.
+>
+>    **The pattern that replaces it**, used by every rule from here on:
+>
+>    ```ts
+>    evaluate: (build) => {
+>      const { cpu, motherboard: mb } = build;
+>      if (!cpu || !mb) return null;
+>      // …
+>    }
+>    ```
+>
+>    The guard is unreachable — `requires` already gated it — but it costs two
+>    lines, states the precondition where a reader needs it, and degrades to
+>    "no finding" rather than a thrown `TypeError` if a future caller ever
+>    invokes a predicate directly. Prefer it to relaxing the lint rule: a
+>    silently-absent slot in a rules engine should not produce a crash on the
+>    builder route.
+> 4. **"Expected: PASS" understates the count.** 31 tests, not the 17 `it` blocks
+>    the snippet implies, having added: a registry-completeness check, an
+>    explicit assertion that `MEM_CHANNEL_CONFIG` is absent (A5 is a decision
+>    worth a regression test, not just a comment), a parts-named check, and the
+>    two below.
+> 5. **The `reads` assertion covered one rule.** AGENTS.md §4 requires it on
+>    *every* rule — a per-rule invariant checked on a single rule is not
+>    checked. All six are pinned, plus a test asserting the expectation table
+>    itself covers every registered rule, so adding a seventh rule without
+>    declaring its reads fails rather than passing unnoticed.
+>
+>    Declarations are also only worth what the runner does with them, so one
+>    test closes the loop end to end: unverify `motherboard.socket`, and
+>    `SOCKET_CPU_MB` must come back `WARNING` with `downgradedFrom: "BLOCKER"`.
+>    The runner tests prove gating works on synthetic rules; this proves it on a
+>    real one whose `reads` were written by hand.
+
+- [x] **Step 4: Register the rules**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -1591,14 +1750,14 @@ import { PLATFORM_RULES } from "./platform.js";
 export const ALL_RULES: Rule[] = [...PLATFORM_RULES];
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 ```bash
 pnpm vitest run packages/engine/src
 ```
 Expected: PASS. The baseline test from Task 3 must still report zero findings for `aBuild()` — if it doesn't, a rule is wrong, not the fixture.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/rules
@@ -1624,7 +1783,7 @@ git commit -m "feat(engine): add platform compatibility rules"
 
 This is the task that justifies the product. PRD §2.1 identifies physical clearance as the failure class existing tools miss, and these twelve rules are the concrete answer. **Every measurement rule needs an exact-fit boundary test** — a 170mm cooler in a 170mm case must pass and 171mm must fail. Off-by-one here produces false blockers, which PRD §6 principle 2 treats as worse than missed warnings.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/clearance.test.ts`:
 ```ts
@@ -1750,14 +1909,85 @@ describe("clearance rule quality", () => {
 
 Three cases in that table are worth reading closely, because each encodes a decision rather than a measurement. `CLEARANCE_COOLER_HEIGHT` must ignore AIO coolers, whose `heightMm` describes the block, not a tower. `GPU_LENGTH_WITH_FANS` must stay silent when the card doesn't fit at all — otherwise the user gets two findings for one problem, and PRD §9.3 requires one finding per real fault. And `MEM_MODULE_HEIGHT` must ignore coolers that don't overhang the memory slots at all.
 
-- [ ] **Step 2: Run the test to verify it fails**
+> **Corrections, found while implementing.**
+>
+> **1. ⚠ The test and the implementation contradict each other on `PSU_FORM_FACTOR`,
+> and the test would have reinstated a false blocker.** The case table asserts
+> that an SFX supply in an ATX-only case **fires**; A10 in the revision list
+> above, and the implementation written directly below it, both say it must
+> **not** — SFX and SFX-L supplies ship with an ATX adapter bracket and mount in
+> any ATX bay.
+>
+> The implementation is right and the test is wrong. Had the test been taken as
+> the specification, the fix would have been to delete the A10 branch, which
+> re-creates exactly the false blocker revision 2 removed — on a build that
+> assembles fine, for the failure mode PRD §6 principle 2 calls the worst this
+> engine has. Corrected to `fires: false`, plus a case for SFX-L, plus the
+> genuinely impossible direction (a full-size ATX supply in an SFX-only case)
+> which is what the rule actually exists to catch and which the plan never tested.
+>
+> **2. `radiatorSupport` is a relation array, not an object.** The helper
+> `mountsFor` uses `Object.entries(support)` and `mounts.map(([, mount]) => …)`,
+> and `RADIATOR_MOUNT_SUPPORT` uses `Object.values(...)`. The schema defines
+> `radiatorSupport` as `{ position, sizes, maxThicknessMm }[]`, so all three are
+> filters and maps over an array.
+>
+> **3. `sizes` holds strings, not numbers.** It is a `textArray`, so
+> `mount.sizes.includes(sizeMm)` compares `string[]` against a number and never
+> matches, and `available.sort((a, b) => a - b)` is arithmetic on strings.
+> Compare with `String(sizeMm)` and convert with `.map(Number)` before sorting.
+>
+> **4. `oneOf` needs a mutable copy** — same `readonly` issue as Task 5, on
+> `motherboardSupport` and `psuFormFactorSupport`.
+>
+> **5. The two stray `]` from Task 5 recur** in the quality tests, at
+> `byId("CLEARANCE_COOLER_HEIGHT")]` and `byId("CLEARANCE_GPU_LENGTH")]`.
+>
+> **6. `build.memory[0]!` is a non-null assertion** — forbidden, as Task 5.
+> Destructure `const [first, ...rest] = build.memory` and reduce over `rest`.
+>
+> **7. Rules whose two fixes constrain *different* fields need an explicit
+> return type.** `evaluate: (build) => { … }` infers the fixes array as a union
+> in which each branch carries the other's key as `key?: undefined`, and
+> `undefined` is not assignable to the index signature on
+> `Fix["constraints"]`. It fails on `FORM_FACTOR_MB_CASE`,
+> `CLEARANCE_GPU_LENGTH` and `CLEARANCE_COOLER_HEIGHT` — and *only* those three,
+> because every other rule's fixes happen to share a constraint key, which is
+> why Task 5 never hit it. Annotating `evaluate: (build): RuleResult | null =>`
+> restores contextual typing and the union never forms. **Apply this to every
+> rule in Tasks 7–11 rather than waiting for it to bite.**
+>
+> **8. Constraint keys must name the scalar the rule compared.**
+> `MB_DIMENSIONS_CASE` emitted `constraints: { dimensionsMm: { lte: limit } }`,
+> but `dimensionsMm` is a `json` field holding `{ width, depth }` — a numeric
+> `lte` against the enclosing object is not a query P7 can run. It typechecks
+> only because `Fix["constraints"]` is a `Record<string, …>`, so nothing catches
+> it.
+>
+> `Fix` is owned by P2.1, so the vocabulary is fixed here rather than deferred:
+> **where the compared scalar lives inside a json field, address it with a
+> dotted path** — `"dimensionsMm.width"`. Documented on the type and pinned by a
+> test asserting the emitted constraint exactly. P7 still owns how a constraint
+> is applied; this only guarantees it is given something applyable.
+>
+> **One thing deliberately left alone**, so a later reader does not mistake it
+> for an oversight:
+>
+> - `RADIATOR_THICKNESS` picks the deepest mount **among those accepting the
+>   radiator's size**, which is A12 as far as this rule can go. The case schema
+>   also has `cagesBlockFrontRadiator`, so a front mount can be present and
+>   unusable — but deciding that requires knowing whether drives are installed,
+>   which is composition. **Task 10 owns it**; that is precisely the "independent
+>   case maxima do not compose" problem.
+
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/clearance.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./clearance.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/clearance.ts`:
 ```ts
@@ -2124,7 +2354,7 @@ export const CLEARANCE_RULES: Rule[] = [
 
 Two rules deliberately stay silent when a more specific rule owns the fault: `GPU_LENGTH_WITH_FANS` when the card doesn't fit at all, and `RADIATOR_THICKNESS` when no mount takes the radiator in the first place. Without that, one physical problem generates two findings and the user has to work out that they're the same thing.
 
-- [ ] **Step 4: Register the rules**
+- [x] **Step 4: Register the rules**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -2136,14 +2366,14 @@ import { PLATFORM_RULES } from "./platform.js";
 export const ALL_RULES: Rule[] = [...PLATFORM_RULES, ...CLEARANCE_RULES];
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 ```bash
 pnpm vitest run packages/engine/src
 ```
 Expected: PASS, including the Task 3 baseline still reporting zero findings for `aBuild()`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/rules
@@ -2165,7 +2395,7 @@ git commit -m "feat(engine): add physical clearance rules"
 
 Connector counting is the half of PSU compatibility that existing tools skip. A 1000W supply with one PCIe cable cannot power a card needing three, and total wattage says nothing about it.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/power.test.ts`:
 ```ts
@@ -2274,14 +2504,14 @@ describe("power rule quality", () => {
 
 `PSU_HEADROOM_LOW` staying silent on an undersized supply is the same one-fault-one-finding discipline as Task 6. `PSU_WATTAGE_MIN` already owns that case, and stacking a headroom warning on top of a blocker just adds noise to a problem the user is already being told about.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/power.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./power.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/power.ts`:
 ```ts
@@ -2548,7 +2778,52 @@ export const POWER_RULES: Rule[] = [
 
 `PSU_TRANSIENT_RISK` is the rule no competitor has, and it explains a symptom users otherwise can't diagnose: a nominally adequate supply tripping over-current protection during a GPU spike, which presents as the machine switching off mid-game. Naming that symptom in the `detail` is the point.
 
-- [ ] **Step 4: Register the rules**
+> **Corrections, found while implementing.** The first is the one the Task 4
+> note warned about, and it is the highest-severity class of defect in this
+> engine.
+>
+> **1. ⚠ Four rules under-declare their `reads` by seven fields each.**
+> `PSU_WATTAGE_MIN`, `PSU_HEADROOM_LOW`, `PSU_OVERSIZED` and
+> `PSU_TRANSIENT_RISK` all call `estimateLoad`, which reads **ten** fields
+> across six categories. The plan declares three: `psu.wattage`, `cpu.pptW`,
+> `gpu.tbpW`.
+>
+> The seven missing are `gpu.recommendedPsuW`, `memory.moduleCount`,
+> `storage.formFactor`, `storage.interface`, `case.includedFans`,
+> `cooler.fanCount`, `cooler.type` and `motherboard.chipset`. Every one of them
+> feeds the wattage figure these rules block on, and AGENTS.md §4 invariant 4
+> makes each an undeclared read — so `PSU_WATTAGE_MIN` would emit **BLOCKER on
+> data confidence gating never checked**, with nothing visibly wrong.
+>
+> The fix is not to paste ten refs into four rules, which drifts the moment
+> `estimateLoad` changes. `LOAD_ESTIMATE_READS` is now exported from
+> `power.ts`, beside the function it describes, and each rule spreads it. A test
+> pins the helper's own set, so adding a field to `estimateLoad` without
+> updating it fails rather than silently opening a gating hole in four rules at
+> once.
+>
+> A rule that reads a field directly *and* reaches it through the spread
+> declares it twice, which the exact-match `reads` test catches; a local
+> `distinct()` dedupes at construction rather than making the rule's own read
+> implicit.
+>
+> **2. `psu.connectors` is a relation array, not an object map.** `psuHas` casts
+> it to `Record<string, number>` and indexes by type. The cast compiles, so
+> nothing fails at build time — every lookup just returns `undefined` at
+> runtime, `?? 0` turns that into zero, and **every connector-counting rule
+> fires on every build**. The test fixtures share the assumption, passing
+> `connectors: { eps8: 1, … }`. Both corrected to arrays of `{ type, count }`,
+> summed by type.
+>
+> This is the same drift already corrected in the fixtures and again in Task 6's
+> `radiatorSupport`. It is worth noting that of the three, only this one would
+> have shipped silently: the other two failed to compile.
+>
+> **3. The three stray `]` recur** in the quality tests.
+>
+> **4. Non-null assertions throughout**, as Tasks 5 and 6.
+
+- [x] **Step 4: Register the rules**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -2561,14 +2836,14 @@ import { POWER_RULES } from "./power.js";
 export const ALL_RULES: Rule[] = [...PLATFORM_RULES, ...CLEARANCE_RULES, ...POWER_RULES];
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 ```bash
 pnpm vitest run packages/engine/src
 ```
 Expected: PASS, with the Task 3 baseline still clean.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/rules
@@ -2600,7 +2875,7 @@ Writing this task surfaces three rules from PRD Appendix B that cannot ship as s
 
 Revised BLOCKER count: **27 implemented**, 1 deferred (`FAN_MOUNT_COUNT`), 2 reclassified. Update PRD Appendix B to match.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/storage.test.ts`:
 ```ts
@@ -2730,14 +3005,14 @@ describe("storage rule quality", () => {
 
 The "two 2260 drives, only one slot takes 2260" case is the reason `M2_FORM_FACTOR` needs real assignment logic rather than a per-drive check. Each drive individually has a home; together they don't. A naive implementation passes this build and the user finds out with the case open.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/storage.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./storage.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/storage.ts`:
 ```ts
@@ -3088,9 +3363,52 @@ export const STORAGE_RULES: Rule[] = [
 ];
 ```
 
-`occupiedSlots` assumes the assignment fills slots in declared order, which matches `unplaceableDrives` only when every drive fits every slot — less likely now that `slotAccepts` also filters on protocol. That's true for the common case and wrong at the margins. **Task 10 must add a golden-corpus case with mixed M.2 lengths on a board with asymmetric slot support**, since a wrong slot assignment produces a wrong `M2_DISABLES_SATA` verdict — a false warning about ports that actually still work.
+> **Corrections, found while implementing.**
+>
+> **1. ⚠ `occupiedSlots` was fixed here rather than deferred to Task 10.** The
+> paragraph this replaces acknowledged that deriving occupancy as
+> `slots.slice(0, driveCount)` is "true for the common case and wrong at the
+> margins", and deferred a corpus case to Task 10. That is the wrong call for
+> the piece of this engine least likely to be replicated, so the assignment now
+> returns its actual placements and occupancy is read off them.
+>
+> The margin is not exotic. The fixture board's first slot takes 2280 only, so a
+> **lone 2260 drive** necessarily occupies the second slot — the one that mutes
+> `sata_5` and `sata_6`. Declared-order occupancy reports the first slot and
+> `M2_DISABLES_SATA` **stays silent about ports that really do stop working**.
+> Verified by reverting to the plan's version: exactly three tests fail,
+> including that case, and nothing else moves. Note the direction — this is a
+> false *negative* on the rule the task calls its highest-value, which is the
+> failure the confidence model cannot catch because nothing was uncertain.
+>
+> **2. `M2_FORM_FACTOR` and both lane-muxing rules under-declare `reads`.** A15
+> made `slotAccepts` filter on protocol, which reads `storage.interface` via
+> `protocolOf`. None of the three declared it. `M2_HEATSINK_CLEARANCE` likewise
+> omits `storage.formFactor`, which `m2Drives` uses to select its candidates.
+>
+> **3. `ARGB_HEADER_SHORTAGE` declares a field it never reads and omits two it
+> does.** It lists `memory.rgb`, but the predicate counts only AIO coolers —
+> memory lights address the board directly rather than consuming a header, so
+> the comment beside it is right and the declaration is wrong. It reads
+> `cooler.type` and `cooler.fanCount`, neither declared. `memory` is also
+> dropped from `requires`, since nothing in the predicate needs it.
+>
+> **4. The m2Slot child field is `slotKey`, not `key`** — the test fixtures use
+> `key`, which is the same schema drift as Tasks 2, 6 and 7.
+>
+> **5. `slot.lengths.includes(drive.specs.formFactor)` does not typecheck.**
+> The schema types `lengths` as the narrow M.2 length union while
+> `storage.formFactor` is a plain string covering 2.5" and 3.5" too, so
+> `includes` rejects it as non-overlapping. `some((l) => l === …)` compares
+> without a cast.
+>
+> **6. `USB_C_HEADER_MISSING` constrained a json field, not a scalar** —
+> `internalHeaders: { gte: 1 }`. Now `"internalHeaders.usbCFront"`, per the
+> dotted-path convention settled in Task 6.
+>
+> **7. The stray `]`** recurs at `byId("M2_DISABLES_SATA")]`.
 
-- [ ] **Step 4: Register the rules**
+- [x] **Step 4: Register the rules**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -3106,14 +3424,14 @@ export const ALL_RULES: Rule[] = [
 ];
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 ```bash
 pnpm vitest run packages/engine/src
 ```
 Expected: PASS, baseline still clean.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/rules
@@ -3150,7 +3468,7 @@ Add these before implementing. Each is a BLOCKER-relevant field and belongs in P
 | case | `lightingConnector` | `enumOf(["argb_5v","rgb_12v"])`, nullable | 5V ARGB devices on a 12V header are destroyed |
 | case | `sidePanelClearanceMm` | `int`, nullable | Space between the graphics card and the side panel, for power-cable bend radius |
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/electrical.test.ts`:
 ```ts
@@ -3275,14 +3593,14 @@ describe("electrical rule quality", () => {
 
 Note the three-way outcome on `CPU_BOARD_FIRMWARE_SUPPORT`. Unsupported CPU → BLOCKER. Old BIOS with Flashback → WARNING, because the user can fix it without a second CPU. Old BIOS *without* Flashback → BLOCKER, because they cannot. The same underlying fact produces different severities depending on whether a recovery path exists, and that distinction is the whole value of the rule.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/electrical.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./electrical.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/electrical.ts`:
 ```ts
@@ -3565,16 +3883,47 @@ export const ELECTRICAL_RULES: Rule[] = [
 
 `versionAtLeast` compares numerically per segment on purpose. String comparison puts `"2.10"` before `"2.9"`, which would silently pass a board whose BIOS is too old — a no-POST failure reported as compatible.
 
-- [ ] **Step 4: Update fixtures for the new fields**
+- [x] **Step 4: Update fixtures for the new fields**
 
 Add to `aMotherboard`: `cpuSupport: [{ cpuMpn: "CPU-MPN", minBiosVersion: "1.20" }], shippedBiosVersion: "2.10"`.
 Add to `aCpu`: `supportedModuleClasses: ["UDIMM", "CUDIMM"]`. Its `mpn` comes from the `verified()` helper as `CPU-MPN` — **not** a spec field.
 Add to `aMemory`: `moduleClass: "UDIMM"`.
 Add to `aCase`: `lightingConnector: "argb_5v", sidePanelClearanceMm: 45`.
 
-**`aBuild()` must still produce zero findings** — except `MEM_SPEED_UNSUPPORTED`, which fires by design because the fixture kit is 6000 MT/s on a 5600 MT/s CPU. That is the realistic default, so update the Task 3 baseline test to expect exactly that one INFO-level finding rather than none.
+**`aBuild()` must still produce zero findings.**
 
-- [ ] **Step 5: Register the rules**
+> **Correction, found while implementing.** This step originally said to exempt
+> `MEM_SPEED_UNSUPPORTED` and "update the Task 3 baseline test to expect exactly
+> that one INFO-level finding rather than none". Three things are wrong with it:
+>
+> 1. **It weakens a test to make a change pass**, which AGENTS.md §2 prohibits
+>    outright. Task 3 states the contract plainly — the moment a new rule fires
+>    on `aBuild()`, either the rule or the fixture is wrong.
+> 2. **The severity is wrong anyway.** `MEM_SPEED_UNSUPPORTED` is a WARNING,
+>    not INFO, so the exemption as written would not have matched what fires.
+> 3. **It is the fixture that is wrong, not the rule.** A 6000 MT/s kit on a
+>    5600 MT/s CPU is realistic in the market, but the fixture's job is to be a
+>    clean control, not a representative sample. Every rule test works by
+>    breaking exactly one thing; a baseline carrying a permanent warning means
+>    every future test — and Task 12's golden corpus — has to remember to filter
+>    it out.
+>
+> `aMemory` therefore defaults to **5600 MT/s**, the CPU fixture's official
+> speed, and the tests that want a faster kit pass `speedMts` explicitly. That
+> keeps the baseline clean and makes each memory-speed case state its own
+> premise instead of inheriting it.
+>
+> Two other fixture defaults also had to move for this task's cases to mean what
+> they say: `sidePanelClearanceMm` 25 → **45** (25 is below the 35mm bend
+> threshold, so the "roomy case" case would have fired), and the board's
+> `cpuSupport`/`shippedBiosVersion` to **1.20**/**2.10** as this step specifies —
+> the P1 fixture had 1.0/1.0, against which the "shipped BIOS too old" case
+> compares 1.00 to 1.0 and is *equal*, so it could not fire.
+>
+> All six spec fields this task lists as P1 amendments already exist — P1 built
+> them. No schema change was needed.
+
+- [x] **Step 5: Register the rules**
 
 ```ts
 export const ALL_RULES: Rule[] = [
@@ -3583,14 +3932,14 @@ export const ALL_RULES: Rule[] = [
 ];
 ```
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test
 ```
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add packages/engine/src/rules
@@ -3635,7 +3984,7 @@ This is **not** the full per-case-configuration model with named layouts and com
 | Whether drive cages must be removed, and whether that loses required bays | Riser and vertical-mount geometry |
 | Reporting the binding conflict when no assignment works | Per-fan-position airflow modelling |
 
-- [ ] **Step 1: Write the failing test for the solver**
+- [x] **Step 1: Write the failing test for the solver**
 
 `packages/engine/src/layout.test.ts`:
 ```ts
@@ -3732,14 +4081,14 @@ describe("solveLayout", () => {
 
 The third test is the whole point. Run it against the current engine and every individual rule passes — that build reports "all checks passed" today.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/layout.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./layout.js"`.
 
-- [ ] **Step 3: Write the solver**
+- [x] **Step 3: Write the solver**
 
 `packages/engine/src/layout.ts`:
 ```ts
@@ -3869,7 +4218,38 @@ export function solveLayout(build: Build): Feasibility {
 
 Two properties worth naming. The mount preference order is **fixed, not searched** — that keeps the function deterministic and its output explainable, which matters because P7 renders the assignment to the user. And a failed candidate records a conflict rather than returning immediately, so when nothing works the user sees *why each option failed*, not just that it did.
 
-- [ ] **Step 4: Write the failing rule test**
+> **Corrections, found while implementing.**
+>
+> 1. **`radiatorSupport` is indexed as an object throughout** — `specs.radiatorSupport[position]`
+>    in the solver and `{ top: {…}, front: {…} }` in both test files. It is a
+>    relation array of `{ position, sizes, maxThicknessMm }` whose `sizes` are
+>    strings. Fourth appearance of this same drift, after the fixtures, Task 6
+>    and Task 7.
+> 2. **⚠ Both rules under-declare `reads`.** They call `solveLayout`, which
+>    touches **eleven** fields; `CASE_LAYOUT_FEASIBILITY` declares ten and omits
+>    `cooler.type` — the field that decides whether there is a radiator at all —
+>    and `RADIATOR_VRM_CONFLICT` declares three. Same transitive-read shape as
+>    `estimateLoad` in Task 7, and the same fix: `LAYOUT_READS` is exported from
+>    `layout.ts` beside the solver and both rules spread it. The Proxy-based
+>    conformance test from the review fixes catches this class automatically now.
+> 3. **Non-null assertions** in both rules and `build.memory[0]!`, as Tasks 5–9.
+>
+> **Step 6 is already done** — `case.cagesBlockFrontRadiator` exists in P1.
+>
+> **One test strengthened.** The plan checks the infeasible build with
+> `evaluateRule`, which runs one rule, so it cannot actually demonstrate the
+> claim the task is built on. The implemented version runs the **whole registry**
+> and asserts exactly one BLOCKER, from `CASE_LAYOUT_FEASIBILITY`. That is the
+> real evidence that no single-constraint rule catches it: the card is inside
+> the case's stated maximum, the radiator has a mount taking its size and
+> thickness, the drives fit their bays, and the machine still cannot be built.
+>
+> It asserts on BLOCKERs rather than on all findings because
+> `GPU_LENGTH_WITH_FANS` does warn — it is the partial hand-rolled version of
+> this check, and it degrades to "your front fans have to come out" rather than
+> "these do not go together".
+
+- [x] **Step 4: Write the failing rule test**
 
 `packages/engine/src/rules/layout.test.ts`:
 ```ts
@@ -3931,7 +4311,7 @@ describe("RADIATOR_VRM_CONFLICT", () => {
 
 `RADIATOR_VRM_CONFLICT` is only answerable once the mount is known, which is why it lives here rather than in Task 6. It was deferred out of Task 9 for the same reason.
 
-- [ ] **Step 5: Write the rules**
+- [x] **Step 5: Write the rules**
 
 `packages/engine/src/rules/layout.ts`:
 ```ts
@@ -4020,13 +4400,13 @@ export const LAYOUT_RULES: Rule[] = [CASE_LAYOUT_FEASIBILITY, RADIATOR_VRM_CONFL
 
 `CASE_LAYOUT_FEASIBILITY` is superseded by the three single-constraint rules on purpose. If the card simply doesn't fit the case at all, `CLEARANCE_GPU_LENGTH` gives the clearer message. This rule should speak only when each part is individually fine — which is exactly the case nothing else catches.
 
-- [ ] **Step 6: Add the required case field to P1**
+- [x] **Step 6: Add the required case field to P1**
 
 `case.cagesBlockFrontRadiator` — `bool`, `blocker: true`. Add to P1's case definition, its coverage test, and PRD Appendix A.
 
 Description for the tooltip: *"Whether the drive cages must be removed to fit a front radiator."*
 
-- [ ] **Step 7: Register and run**
+- [x] **Step 7: Register and run**
 
 ```ts
 export const ALL_RULES: Rule[] = [
@@ -4040,7 +4420,7 @@ pnpm lint && pnpm typecheck && pnpm test
 ```
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add packages/engine/src
@@ -4062,7 +4442,7 @@ git commit -m "feat(engine): add case layout feasibility solver"
 
 These never block anything. They are the difference between a tool that validates and a tool that teaches — PRD §5.1's novice-first promise lives here. `MEM_ASYMMETRIC_POPULATION` is the replacement A5 owes for the deleted `MEM_CHANNEL_CONFIG` blocker.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/advisory.test.ts`:
 ```ts
@@ -4169,14 +4549,14 @@ describe("advisory rule quality", () => {
 
 That last test enforces PRD §9.3 mechanically: technical vocabulary belongs in `detail`, never in the headline a first-time builder reads first.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/advisory.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./advisory.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/advisory.ts`:
 ```ts
@@ -4394,11 +4774,35 @@ export const ADVISORY_RULES: Rule[] = [
 
 `EOL_SOCKETS` and `NO_OC_CHIPSETS` are hardcoded lists that go stale. That is acceptable for INFO-severity rules and would not be for a BLOCKER — the cost of being wrong is a slightly-off hint, not a rejected build. Review them each hardware generation.
 
-- [ ] **Step 4: Add the two case fields**
+> **Corrections, found while implementing.**
+>
+> 1. **⚠ `CASE_AIRFLOW_RESTRICTED` calls `estimateLoad` and declares two fields.**
+>    Eight undeclared reads, the same shape as Task 7 and Task 10. It spreads
+>    `LOAD_ESTIMATE_READS` now.
+> 2. **`M2_GEN_DOWNGRADE` compared against `m2Slots[0]`.** A drive does not
+>    necessarily occupy the first slot — Task 8 exists because of that. Slot
+>    assignment is not reachable from here, so it compares against the **best**
+>    slot on the board instead, which is the conservative reading: it never
+>    claims a downgrade the user could avoid by moving the drive. A first-slot
+>    comparison would report a slowdown that does not exist.
+> 3. **`key` instead of `slotKey`** in the m2Slots test fixture — fifth
+>    appearance of that drift.
+> 4. **Non-null assertions** throughout.
+>
+> **Step 4 is already done** — `case.frontPanelMaterial` exists in P1 and the
+> fixture already sets it.
+>
+> **The jargon test was rewritten.** As specified it builds one arbitrary build
+> and loops every rule over it, so almost every rule returns no finding and the
+> assertion body never executes — it passes without checking anything. It now
+> runs each rule against the case table entry that actually makes it fire, so
+> every title is really inspected.
+
+- [x] **Step 4: Add the two case fields**
 
 `case.frontPanelMaterial` — `enumOf(["Mesh","Tempered glass","Steel","Acrylic"])`, not a blocker field. Add to P1's case definition and PRD Appendix A. Add `frontPanelMaterial: "Mesh"` to `aCase`.
 
-- [ ] **Step 5: Register, run, commit**
+- [x] **Step 5: Register, run, commit**
 
 ```ts
 export const ALL_RULES: Rule[] = [
@@ -4426,7 +4830,7 @@ git commit -m "feat(engine): add advisory rules"
 
 This is the task that keeps the other eleven honest. Rules will be edited for years; the corpus is what proves an edit didn't break a neighbour.
 
-- [ ] **Step 1: Define the corpus format and write the runner test**
+- [x] **Step 1: Define the corpus format and write the runner test**
 
 `packages/engine/src/testing/corpus.ts`:
 ```ts
@@ -4475,14 +4879,14 @@ describe("golden corpus", () => {
 
 Asserting the **exact set** rather than "contains" is deliberate. A rule that starts firing where it shouldn't is a false positive, and a `toContain` assertion would never catch it.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/corpus.test.ts
 ```
 Expected: FAIL on the length assertion — the corpus is empty.
 
-- [ ] **Step 3: Build the 50 cases**
+- [x] **Step 3: Build the 50 cases**
 
 **25 valid builds** spanning: AM5 and LGA1851; ITX, mATX and ATX; air and AIO cooling; iGPU-only and discrete; single and multi-drive; budget through high-end.
 
@@ -4501,7 +4905,7 @@ Expected: FAIL on the length assertion — the corpus is empty.
 
 Each case carries a `rationale`. A corpus case without a stated reason is a case nobody can safely change later.
 
-- [ ] **Step 4: Property tests**
+- [x] **Step 4: Property tests**
 
 `packages/engine/src/properties.test.ts`:
 ```ts
@@ -4544,7 +4948,7 @@ describe("engine properties", () => {
 
 The second property is the one worth the effort. It tests the confidence invariant across thousands of generated builds rather than the handful a hand-written test covers — and it is exactly the invariant the A1 bug violated silently.
 
-- [ ] **Step 5: Declared-reads audit**
+- [x] **Step 5: Declared-reads audit**
 
 Every rule must declare every field it touches (AGENTS.md §4 invariant 4). Verify by proxy: build a `Build` whose `specs` objects are `Proxy` instances recording property access, run each rule, and compare the recorded set against `reads`.
 
@@ -4561,7 +4965,7 @@ it.each(ALL_RULES)("$id declares every field it reads", (rule) => {
 
 An undeclared read bypasses confidence gating entirely and fails silently. This test is the only thing that catches it.
 
-- [ ] **Step 6: Bundle budget**
+- [x] **Step 6: Bundle budget**
 
 ```ts
 it("stays under 15KB gzipped", async () => {
@@ -4573,7 +4977,7 @@ it("stays under 15KB gzipped", async () => {
 
 The engine ships to the browser on the builder route, under a 250KB total budget (PRD §16.1). Measure it rather than assuming.
 
-- [ ] **Step 7: Full gate and commit**
+- [x] **Step 7: Full gate and commit**
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test
@@ -4584,13 +4988,63 @@ git commit -m "test(engine): add golden corpus, property tests and bundle budget
 
 ## Definition of Done
 
-- [ ] All 12 tasks committed
-- [ ] Every rule has pass, fail, and exact-boundary tests
-- [ ] Golden corpus green: 50+ cases, zero false blockers on the 25 valid builds
-- [ ] Property tests green at 2000 runs
-- [ ] Every rule's declared `reads` matches its actual accesses, verified by proxy
-- [ ] Zero runtime dependencies, verified by test
-- [ ] No `Date.now()`, `Math.random()`, or I/O anywhere in the package
-- [ ] Bundle under 15KB gzipped, measured
-- [ ] `docs/interfaces.md` matches the exports
-- [ ] Spec corrections written back to `docs/PRD.md`
+- [x] All 12 tasks committed
+- [x] Every rule has pass, fail, and exact-boundary tests
+- [x] Golden corpus green: 50+ cases, zero false blockers on the 25 valid builds
+- [x] Property tests green at 2000 runs
+- [x] Every rule's declared `reads` matches its actual accesses, verified by proxy
+- [x] Zero runtime dependencies, verified by test
+- [x] No `Date.now()`, `Math.random()`, or I/O anywhere in the package
+- [x] Bundle under 15KB gzipped, measured
+- [x] `docs/interfaces.md` matches the exports
+- [x] Spec corrections written back to `docs/PRD.md`
+
+---
+
+## Notes for P3 and P5 — data findings from executing this plan
+
+Building 51 rules against the P1 schema surfaced five things about the **data**
+that are cheaper to fix before P3 ingests 2,000 parts than after.
+
+**1. Provenance records confidence but not sourcing.** A field is `VERIFIED`
+with no record of *when* or *against what*. That makes verification
+unrepeatable: every catalog refresh is a full re-verification rather than a
+targeted one, and P3's own estimate is 15–20 days of human time. Add
+`verifiedAt` and `sourceUrl` to the per-field confidence record in P3's
+`part_field_confidence` model. This is a P3 schema decision, not a P1 spec
+field.
+
+**2. Anything a rule filters or counts must be a `relation`, never `json`.**
+Four times in this plan, code treated a relation array as a keyed object.
+Three failed to compile. The fourth — `psuHas` casting `psu.connectors` to
+`Record<string, number>` — compiled fine and would have returned `undefined`
+for every lookup at runtime, coalesced to zero, and fired every
+connector-counting rule on every build.
+
+`motherboard.internalHeaders` and `case.frontIo` are currently `json` and are
+already read field-by-field, with `Fix` constraints addressing them by dotted
+path. They are on the wrong side of this line. Converting them is a P1 schema
+change and belongs in a `spec/` branch before P3 seeds.
+
+**3. Numeric enums are stored as strings.** `case.radiatorSupport.sizes` and
+`motherboard.supportedSpeedsMts` are `textArray`, so every comparison needs
+`String()` or `Number()` at the call site. That caused two defects here. Either
+type them numerically or add a `numericArray` builder to P1's field kinds.
+
+**4. `reads` is a machine-readable verification priority list.** All 51 rules
+now declare every field they touch, so the set of fields that can produce a
+BLOCKER is derivable rather than guessed. P3 should feed that into the review
+queue and verify blocker-relevant fields on popular parts first — the
+prioritisation the plan index asks for already exists as a byproduct.
+
+**5. "Unknown" must be structurally distinct from zero at ingestion.**
+`sidePanelClearanceMm: null` correctly silences `GPU_POWER_CABLE_CLEARANCE`, and
+`shippedBiosVersion: null` correctly downgrades `CPU_BOARD_FIRMWARE_SUPPORT`.
+Nothing stops a scraper writing `0` where it means "not published" — which
+would turn a silent rule into a confident false warning. P4's adapter contract
+needs to make that impossible, not merely discouraged.
+
+**For P5:** the engine is domain-shaped but not PC-shaped. `Build`, `Rule`,
+`reads`, confidence gating, `supersededBy` and the layout composition pass are
+a constraint engine over provenance-tagged specs. Nothing in that structure
+assumes computer parts.

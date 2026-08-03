@@ -4,7 +4,14 @@
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
   "dependencies": {},
-  "devDependencies": { "@anvil/schema": "workspace:*" }
+  "devDependencies": {
+    "@anvil/schema": "workspace:*",
+    "fast-check": "^3.23.1",
+    "esbuild": "^0.24.2"
+  }
 }

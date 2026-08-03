@@ -20,7 +20,15 @@ export type { Storage } from "./storage";
 export { COOLER_TYPES } from "./cooler";
 export * from "./shared";
 
-export const CATEGORIES: Record<string, CategoryDef> = {
+/**
+ * `satisfies`, not an annotation. `CategoryId` below is `keyof typeof CATEGORIES`,
+ * so annotating this `Record<string, CategoryDef>` would widen that key type to
+ * `string` — and every consumer keying off it (P2's `Build` slots and `FieldRef`,
+ * `SPEC_TABLES`, P3's extraction map) would silently lose exhaustiveness checking
+ * while still appearing to be typed. `satisfies` keeps the literal keys and still
+ * checks that every value is a valid definition.
+ */
+export const CATEGORIES = {
   cpu,
   gpu,
   motherboard,
@@ -29,6 +37,6 @@ export const CATEGORIES: Record<string, CategoryDef> = {
   psu,
   case: pcCase,
   cooler,
-};
+} satisfies Record<string, CategoryDef>;
 
 export type CategoryId = keyof typeof CATEGORIES;

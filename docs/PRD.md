@@ -1065,6 +1065,52 @@ Fields marked **B** feed BLOCKER rules and therefore require `VERIFIED` confiden
 
 ## Appendix B — Full Rule Catalog
 
+> **Amended by P2 execution, 2026-08-03.** Implemented: **56 rules — 28 BLOCKER,
+> 15 WARNING, 10 INFO, 3 OPTIMIZATION.** The total matches this catalogue; the
+> distribution does not, because several rules were reclassified for cause. The
+> deltas below are authoritative where they disagree with the tables that follow.
+>
+> **Deleted**
+> - `MEM_CHANNEL_CONFIG` — three DIMMs on a dual-channel CPU work; they run in
+>   flex mode. This was a false blocker, the worst failure this engine can
+>   produce. Replaced by `MEM_ASYMMETRIC_POPULATION` (INFO).
+> - `CASE_EXPANSION_SLOTS` — duplicated `CLEARANCE_GPU_SLOTS` while the graphics
+>   card is the only expansion card in the MVP catalogue, producing two findings
+>   for one fault. Returns when capture and sound cards become categories.
+>
+> **Reclassified**
+> - `BIOS_UPDATE_REQUIRED` → **`CPU_BOARD_FIRMWARE_SUPPORT`, raised to BLOCKER.**
+>   A CPU absent from the board's support list, on a board with no BIOS
+>   Flashback, is not a warning — it is a machine that will not start.
+> - `M2_HEATSINK_CLEARANCE` — BLOCKER → **WARNING**. Deciding it truly blocks
+>   needs each M.2 slot's position relative to the primary PCIe slot, which
+>   Appendix A does not capture.
+> - `MEM_MODULE_HEIGHT` — BLOCKER → **WARNING**. Tower-cooler fans are
+>   height-adjustable, trading memory clearance against total height.
+> - `PSU_OVERSIZED` — WARNING → **OPTIMIZATION**. Excess rated capacity is money
+>   spent, not a risk.
+> - `COOLER_TYPE_CASE` → **`CUSTOM_LOOP_UNVERIFIABLE` (INFO)**. Custom loops are
+>   assembled from parts we do not track; the honest output is "we cannot check
+>   this", not a pass or a fail.
+>
+> **Deferred**
+> - `FAN_MOUNT_COUNT` — not implementable until fans are a category. The only
+>   fans in a build today are `case.includedFans` and `cooler.fanCount`, both of
+>   which fit by definition.
+>
+> **Moved to P8 (Solver)**
+> - `BUDGET_MISALLOCATION`, `BETTER_VALUE_AVAILABLE`, `CPU_GPU_IMBALANCE` — each
+>   needs live prices, budget profiles or performance data. The engine is pure
+>   and catalog-free by design.
+>
+> **New**
+> - **`CASE_LAYOUT_FEASIBILITY` (BLOCKER)** — independent case maxima do not
+>   compose. A card, a radiator and a drive cage can each satisfy their own limit
+>   while no single arrangement fits all three. No other rule can catch this,
+>   because the fault is not in any one constraint.
+> - **`RADIATOR_VRM_CONFLICT` (WARNING)** — only answerable once the radiator's
+>   mount is known.
+
 **BLOCKER** — the build will not work.
 
 | ID | Rule |
