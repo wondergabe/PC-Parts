@@ -1115,7 +1115,7 @@ git commit -m "feat(engine): add rule runner with confidence gating"
 
 Implements PRD §10.3 exactly. Consumed by the power rules in Task 7 and rendered as the live wattage meter in P7 (PRD §15.4), so the `breakdown` is part of the contract, not a debugging aid — the meter shows where the watts go.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/power.test.ts`:
 ```ts
@@ -1201,14 +1201,14 @@ describe("counting inputs", () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/power.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./power.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/power.ts`:
 ```ts
@@ -1289,21 +1289,46 @@ export function estimateLoad(build: Build): PowerEstimate {
 
 Note the `overhead: 15` is charged even on an empty build. That is intentional and matches PRD §10.3 — USB peripherals and headroom draw power regardless of what's selected — and the "partial build" test pins it so a later refactor can't quietly drop it.
 
-- [ ] **Step 4: Run the test**
+> **Corrections, found while implementing.**
+>
+> 1. **"Expected: PASS, 12 tests" is wrong** — the file as written has 12 `it`
+>    blocks, and the implemented version has **15**, having added: an air cooler
+>    charging zero pump draw, `fanCount` on an empty build, and a purity check
+>    that evaluating twice yields an identical estimate.
+> 2. **The chipset-tier test asserted only the middle tier.** `expect(…
+>    breakdown.motherboard).toBe(40)` on the default B850 board passes even if
+>    both `HIGH_END_CHIPSETS` and `ENTRY_CHIPSETS` are deleted, because 40 is the
+>    fallback. It now pins all three tiers — `X870E` → 50, `B850` → 40,
+>    `A620` → 30 — which is the behaviour the test's own name claims.
+>
+> **⚠ Carry this into Task 7.** `estimateLoad` transitively reads **eight
+> fields across six categories**: `cpu.pptW`, `gpu.tbpW`, `gpu.recommendedPsuW`,
+> `memory.moduleCount`, `storage.formFactor`, `storage.interface`,
+> `case.includedFans`, `cooler.fanCount`, `cooler.type` and
+> `motherboard.chipset`. Any power rule that calls it **must declare every one
+> of those in its `reads`**, not just the obvious `psu.wattage`.
+>
+> AGENTS.md §4 invariant 4 makes an undeclared read the highest-severity bug
+> class in this engine precisely because it fails silently: the rule keeps
+> emitting BLOCKER on data the gate never checked, and nothing looks wrong. A
+> transitive read set behind a helper call is the easiest possible way to
+> introduce one, and this plan has five rules in Task 7 that call this helper.
+
+- [x] **Step 4: Run the test**
 
 ```bash
 pnpm vitest run packages/engine/src/power.test.ts
 ```
 Expected: PASS, 12 tests.
 
-- [ ] **Step 5: Add power to the public API**
+- [x] **Step 5: Add power to the public API**
 
 Add to `packages/engine/src/index.ts`:
 ```ts
 export * from "./power.js";
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/power.ts packages/engine/src/power.test.ts packages/engine/src/index.ts

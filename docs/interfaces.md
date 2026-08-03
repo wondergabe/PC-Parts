@@ -68,10 +68,10 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `evaluate` | `(build, rules?) => Finding[]` | P2.3 | built | **P7, P8, P9** |
 | `evaluateRule` | `(build, rule) => Finding[]` — use in rule tests; `evaluate(build, [rule])` is prohibited there | P2.3 | built | P2 rule tests |
 | `ALL_RULES` | `Rule[]` | P2.3 | built | P2.3 default arg |
-| `PowerEstimate` | `{ loadW, recommendedPsuW, breakdown }` | P2.4 | planned | **P7 wattage meter** |
-| `estimateLoad` | `(build) => PowerEstimate` | P2.4 | planned | P2.7, P7, P8 |
-| `fanCount` | `(build) => number` | P2.4 | planned | P2.8 |
-| `STANDARD_WATTAGES` | `readonly number[]` | P2.4 | planned | P8 |
+| `PowerEstimate` | `{ loadW, recommendedPsuW, breakdown }` | P2.4 | built | **P7 wattage meter** |
+| `estimateLoad` | `(build) => PowerEstimate` | P2.4 | built | P2.7, P7, P8 |
+| `fanCount` | `(build) => number` | P2.4 | built | P2.8 |
+| `STANDARD_WATTAGES` | `readonly number[]` | P2.4 | built | P8 |
 | `MountPosition`, `Assignment`, `Conflict`, `Feasibility` | layout solver types | P2.10 | planned | **P7** renders the assignment |
 | `solveLayout` | `(build) => Feasibility` — the only place independent case maxima are composed | P2.10 | planned | P2 layout rules, **P8** |
 | `PLATFORM_RULES`, `CLEARANCE_RULES`, `POWER_RULES`, `STORAGE_RULES`, `ELECTRICAL_RULES`, `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.5–2.11 | planned | P2.3 |

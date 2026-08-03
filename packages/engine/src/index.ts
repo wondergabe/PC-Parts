@@ -2,8 +2,9 @@
 // dependency — it ships to the browser and runs on every build mutation, under
 // a 15KB gzipped budget. Enforced by no-deps.test.ts and purity.test.ts.
 //
-// `./power` is added by Task 4; the layout solver by Task 10.
+// The layout solver is added by Task 10.
 export * from "./build";
+export * from "./power";
 export * from "./rules/index";
 export * from "./runner";
 export * from "./types";
