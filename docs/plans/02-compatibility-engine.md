@@ -2875,7 +2875,7 @@ Writing this task surfaces three rules from PRD Appendix B that cannot ship as s
 
 Revised BLOCKER count: **27 implemented**, 1 deferred (`FAN_MOUNT_COUNT`), 2 reclassified. Update PRD Appendix B to match.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/storage.test.ts`:
 ```ts
@@ -3005,14 +3005,14 @@ describe("storage rule quality", () => {
 
 The "two 2260 drives, only one slot takes 2260" case is the reason `M2_FORM_FACTOR` needs real assignment logic rather than a per-drive check. Each drive individually has a home; together they don't. A naive implementation passes this build and the user finds out with the case open.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/storage.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./storage.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/storage.ts`:
 ```ts
@@ -3363,9 +3363,52 @@ export const STORAGE_RULES: Rule[] = [
 ];
 ```
 
-`occupiedSlots` assumes the assignment fills slots in declared order, which matches `unplaceableDrives` only when every drive fits every slot — less likely now that `slotAccepts` also filters on protocol. That's true for the common case and wrong at the margins. **Task 10 must add a golden-corpus case with mixed M.2 lengths on a board with asymmetric slot support**, since a wrong slot assignment produces a wrong `M2_DISABLES_SATA` verdict — a false warning about ports that actually still work.
+> **Corrections, found while implementing.**
+>
+> **1. ⚠ `occupiedSlots` was fixed here rather than deferred to Task 10.** The
+> paragraph this replaces acknowledged that deriving occupancy as
+> `slots.slice(0, driveCount)` is "true for the common case and wrong at the
+> margins", and deferred a corpus case to Task 10. That is the wrong call for
+> the piece of this engine least likely to be replicated, so the assignment now
+> returns its actual placements and occupancy is read off them.
+>
+> The margin is not exotic. The fixture board's first slot takes 2280 only, so a
+> **lone 2260 drive** necessarily occupies the second slot — the one that mutes
+> `sata_5` and `sata_6`. Declared-order occupancy reports the first slot and
+> `M2_DISABLES_SATA` **stays silent about ports that really do stop working**.
+> Verified by reverting to the plan's version: exactly three tests fail,
+> including that case, and nothing else moves. Note the direction — this is a
+> false *negative* on the rule the task calls its highest-value, which is the
+> failure the confidence model cannot catch because nothing was uncertain.
+>
+> **2. `M2_FORM_FACTOR` and both lane-muxing rules under-declare `reads`.** A15
+> made `slotAccepts` filter on protocol, which reads `storage.interface` via
+> `protocolOf`. None of the three declared it. `M2_HEATSINK_CLEARANCE` likewise
+> omits `storage.formFactor`, which `m2Drives` uses to select its candidates.
+>
+> **3. `ARGB_HEADER_SHORTAGE` declares a field it never reads and omits two it
+> does.** It lists `memory.rgb`, but the predicate counts only AIO coolers —
+> memory lights address the board directly rather than consuming a header, so
+> the comment beside it is right and the declaration is wrong. It reads
+> `cooler.type` and `cooler.fanCount`, neither declared. `memory` is also
+> dropped from `requires`, since nothing in the predicate needs it.
+>
+> **4. The m2Slot child field is `slotKey`, not `key`** — the test fixtures use
+> `key`, which is the same schema drift as Tasks 2, 6 and 7.
+>
+> **5. `slot.lengths.includes(drive.specs.formFactor)` does not typecheck.**
+> The schema types `lengths` as the narrow M.2 length union while
+> `storage.formFactor` is a plain string covering 2.5" and 3.5" too, so
+> `includes` rejects it as non-overlapping. `some((l) => l === …)` compares
+> without a cast.
+>
+> **6. `USB_C_HEADER_MISSING` constrained a json field, not a scalar** —
+> `internalHeaders: { gte: 1 }`. Now `"internalHeaders.usbCFront"`, per the
+> dotted-path convention settled in Task 6.
+>
+> **7. The stray `]`** recurs at `byId("M2_DISABLES_SATA")]`.
 
-- [ ] **Step 4: Register the rules**
+- [x] **Step 4: Register the rules**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -3381,14 +3424,14 @@ export const ALL_RULES: Rule[] = [
 ];
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 ```bash
 pnpm vitest run packages/engine/src
 ```
 Expected: PASS, baseline still clean.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/rules
