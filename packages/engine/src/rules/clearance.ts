@@ -113,6 +113,14 @@ const CLEARANCE_GPU_LENGTH: Rule = {
         `The ${gpu.name} is ${gpu.specs.lengthMm}mm long, but the ${pcCase.name} fits ` +
         `${limit}mm — ${gpu.specs.lengthMm - limit}mm too long.`,
       parts: [gpu.partId, pcCase.partId],
+      measurement: {
+        kind: "clearance",
+        actualMm: gpu.specs.lengthMm,
+        limitMm: limit,
+        overrunMm: gpu.specs.lengthMm - limit,
+        actualLabel: "Card length",
+        limitLabel: "Case clearance",
+      },
       fixes: [
         {
           kind: "swap",
@@ -221,6 +229,14 @@ const CLEARANCE_COOLER_HEIGHT: Rule = {
         `The ${cooler.name} is ${cooler.specs.heightMm}mm tall, but the ${pcCase.name} fits ` +
         `${limit}mm — ${cooler.specs.heightMm - limit}mm too tall. The side panel won't close.`,
       parts: [cooler.partId, pcCase.partId],
+      measurement: {
+        kind: "clearance",
+        actualMm: cooler.specs.heightMm,
+        limitMm: limit,
+        overrunMm: cooler.specs.heightMm - limit,
+        actualLabel: "Cooler height",
+        limitLabel: "Case clearance",
+      },
       fixes: [
         {
           kind: "swap",

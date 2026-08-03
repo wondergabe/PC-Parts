@@ -1,5 +1,10 @@
 import { sataDeviceCount } from "../build";
-import { LOAD_ESTIMATE_READS, estimateLoad } from "../power";
+import {
+  LOAD_ESTIMATE_READS,
+  TRANSIENT_ESTIMATE_READS,
+  estimateLoad,
+  estimateTransientPeakW,
+} from "../power";
 import type { Build, FieldRef, Rule, RuleResult } from "../types";
 
 /**
@@ -256,8 +261,7 @@ const PSU_TRANSIENT_RISK: Rule = {
   reads: distinct([
     { category: "psu", field: "wattage" },
     { category: "psu", field: "atxVersion" },
-    { category: "gpu", field: "transientMultiplier" },
-    { category: "gpu", field: "tbpW" },
+    ...TRANSIENT_ESTIMATE_READS,
     ...LOAD_ESTIMATE_READS,
   ]),
   evaluate: (build): RuleResult | null => {
@@ -268,7 +272,10 @@ const PSU_TRANSIENT_RISK: Rule = {
     if (!spiky || modern) return null;
     const { loadW } = estimateLoad(build);
     if (psu.specs.wattage >= loadW * 1.6) return null;
-    const spike = Math.round(gpu.specs.tbpW * gpu.specs.transientMultiplier);
+    // Through the shared estimator, so the wattage meter and this warning
+    // cannot state different figures for the same spike.
+    const spike = estimateTransientPeakW(build);
+    if (spike === null) return null;
     return {
       title: "This graphics card may cause sudden shutdowns with this power supply",
       detail: `The ${gpu.name} briefly spikes to around ${spike}W. The ${psu.name} is an ATX ${psu.specs.atxVersion} design, which isn't built to absorb spikes like that, and at ${psu.specs.wattage}W there isn't enough margin to ride them out. This shows up as the PC shutting off mid-game.`,

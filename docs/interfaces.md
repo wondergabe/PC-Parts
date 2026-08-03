@@ -61,7 +61,8 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `Build` | slot record; `memory`/`storage` are arrays | P2.1 | built | **P7, P8, P9** |
 | `Fix` | `{ kind, category, description, constraints? }` — constraint keys name the scalar compared; dotted paths address json subfields (`"dimensionsMm.width"`) | P2.1 | built | P7 one-click fixes |
 | `FieldRef` | `{ category, field }` | P2.1 | built | P2 rules |
-| `Finding` | `{ ruleId, severity, title, detail, parts, fixes, downgradedFrom? }` | P2.1 | built | **P7, P8, P9** |
+| `Finding` | `{ ruleId, severity, title, detail, parts, fixes, downgradedFrom?, measurement? }` | P2.1 | built | **P7, P8, P9** |
+| `Measurement`, `ClearanceMeasurement` | `{ kind: "clearance", actualMm, limitMm, overrunMm, actualLabel, limitLabel }` — the operands a predicate compared, carried structurally so a diagram cannot disagree with the verdict | P2.1 | built | **P5 `ClearanceDiagram`**, P7 |
 | `Rule`, `RuleResult` | declarative rule contract, incl. `supersededBy` and `phase` | P2.1 | built | P2 rule files |
 | `RulePhase` | `"always" \| "on_complete"` | P2.1 | built | P2 rule files |
 | `COMPLETE_BUILD_CATEGORIES` | `CategoryId[]` — excludes `gpu`, which is conditionally optional | P2.1 | built | P2.3 |
@@ -80,6 +81,8 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `fanCount` | `(build) => number` | P2.4 | built | P2.8 |
 | `STANDARD_WATTAGES` | `readonly number[]` | P2.4 | built | P8 |
 | `LOAD_ESTIMATE_READS` | `readonly FieldRef[]` — every field `estimateLoad` touches; any rule calling it must spread this into its `reads` | P2.4 | built | P2.7 |
+| `estimateTransientPeakW` | `(build) => number \| null` — the GPU's momentary peak in watts; `null` with no card | P2.4 | built | **P5 `WattageMeter`**, P2.7 |
+| `TRANSIENT_ESTIMATE_READS` | `readonly FieldRef[]` — **deliberately not part of `LOAD_ESTIMATE_READS`**; folding it in would gate the `PSU_WATTAGE_MIN` BLOCKER on `transientMultiplier`, which is rarely VERIFIED | P2.4 | built | P2.7 |
 | `MountPosition`, `Assignment`, `Conflict`, `Feasibility` | layout solver types | P2.10 | built | **P7** renders the assignment |
 | `solveLayout` | `(build) => Feasibility` — the only place independent case maxima are composed | P2.10 | built | P2 layout rules, **P8** |
 | `LAYOUT_READS` | `readonly FieldRef[]` — every field `solveLayout` touches; any rule calling it must spread this | P2.10 | built | P2.10 rules |
