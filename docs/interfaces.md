@@ -54,7 +54,7 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `Severity` | `"BLOCKER" \| "WARNING" \| "INFO" \| "OPTIMIZATION"` | P2.1 | built | P6, P7, P8 |
 | `PartOf<S>` | `{ partId, mpn, name, specs: S, confidence }` | P2.1 | built | P7, P8 |
 | `Build` | slot record; `memory`/`storage` are arrays | P2.1 | built | **P7, P8, P9** |
-| `Fix` | `{ kind, category, description, constraints? }` | P2.1 | built | P7 one-click fixes |
+| `Fix` | `{ kind, category, description, constraints? }` — constraint keys name the scalar compared; dotted paths address json subfields (`"dimensionsMm.width"`) | P2.1 | built | P7 one-click fixes |
 | `FieldRef` | `{ category, field }` | P2.1 | built | P2 rules |
 | `Finding` | `{ ruleId, severity, title, detail, parts, fixes, downgradedFrom? }` | P2.1 | built | **P7, P8, P9** |
 | `Rule`, `RuleResult` | declarative rule contract, incl. `supersededBy` and `phase` | P2.1 | built | P2 rule files |

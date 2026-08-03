@@ -254,6 +254,19 @@ describe("clearance rule quality", () => {
     expect(byId("GPU_LENGTH_WITH_FANS").severity).toBe("WARNING");
   });
 
+  // `dimensionsMm` is a json field holding { width, depth }. A numeric `lte`
+  // against the object itself is not a query P7 can run, and it typechecks
+  // only because `Fix["constraints"]` is a Record<string, …> — so nothing
+  // catches it. Constraint keys address the scalar being compared, using a
+  // dotted path where that scalar lives inside a json field.
+  it("constrains the scalar it actually compared, not the enclosing json field", () => {
+    const build = aBuild({
+      motherboard: aMotherboard({ dimensionsMm: { width: 250, depth: 305 } }),
+    });
+    const [finding] = evaluateRule(build, byId("MB_DIMENSIONS_CASE"));
+    expect(finding?.fixes[0]?.constraints).toEqual({ "dimensionsMm.width": { lte: 244 } });
+  });
+
   // A8. Tower coolers let you raise the fan, trading memory clearance against
   // total height, so a strict comparison would block builds that assemble fine.
   it("marks MEM_MODULE_HEIGHT as a warning, not a blocker", () => {

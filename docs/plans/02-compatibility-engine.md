@@ -1957,16 +1957,22 @@ Three cases in that table are worth reading closely, because each encodes a deci
 > restores contextual typing and the union never forms. **Apply this to every
 > rule in Tasks 7–11 rather than waiting for it to bite.**
 >
-> **Two things deliberately left alone**, so a later reader does not mistake
-> them for oversights:
+> **8. Constraint keys must name the scalar the rule compared.**
+> `MB_DIMENSIONS_CASE` emitted `constraints: { dimensionsMm: { lte: limit } }`,
+> but `dimensionsMm` is a `json` field holding `{ width, depth }` — a numeric
+> `lte` against the enclosing object is not a query P7 can run. It typechecks
+> only because `Fix["constraints"]` is a `Record<string, …>`, so nothing catches
+> it.
 >
-> - `MB_DIMENSIONS_CASE` emits `constraints: { dimensionsMm: { lte: limit } }`,
->   but `dimensionsMm` is a `json` field holding `{ width, depth }`. P7 cannot
->   filter a JSON column with a numeric `lte`. It typechecks because
->   `Fix["constraints"]` is `Record<string, …>`, so nothing catches it. The
->   constraint vocabulary needs a way to address a subfield before P7 can
->   consume this one — flagged rather than invented here, since P7 owns how
->   constraints are applied.
+> `Fix` is owned by P2.1, so the vocabulary is fixed here rather than deferred:
+> **where the compared scalar lives inside a json field, address it with a
+> dotted path** — `"dimensionsMm.width"`. Documented on the type and pinned by a
+> test asserting the emitted constraint exactly. P7 still owns how a constraint
+> is applied; this only guarantees it is given something applyable.
+>
+> **One thing deliberately left alone**, so a later reader does not mistake it
+> for an oversight:
+>
 > - `RADIATOR_THICKNESS` picks the deepest mount **among those accepting the
 >   radiator's size**, which is A12 as far as this rule can go. The case schema
 >   also has `cagesBlockFrontRadiator`, so a front mount can be present and

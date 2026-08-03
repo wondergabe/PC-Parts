@@ -55,7 +55,16 @@ export interface Fix {
   category: CategoryId;
   /** Plain-language instruction, e.g. "Choose a cooler under 160mm tall". */
   description: string;
-  /** Field constraints P7 applies to the catalog to find real replacements. */
+  /**
+   * Field constraints P7 applies to the catalog to find real replacements.
+   *
+   * Each key names the **scalar the rule actually compared**, so the constraint
+   * is directly runnable as a query. Where that scalar lives inside a `json`
+   * field, address it with a dotted path — `"dimensionsMm.width"`, not
+   * `"dimensionsMm"`. A numeric `lte` against an enclosing object is not a
+   * query anything can run, and because this is a `Record<string, …>` the type
+   * system will not catch it.
+   */
   constraints?: Record<string, { lte?: number; gte?: number; oneOf?: string[] }>;
 }
 

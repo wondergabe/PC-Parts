@@ -88,7 +88,9 @@ const MB_DIMENSIONS_CASE: Rule = {
           kind: "swap",
           category: "motherboard",
           description: `Choose a motherboard no wider than ${limit}mm`,
-          constraints: { dimensionsMm: { lte: limit } },
+          // Dotted path: the comparison was against the `width` scalar inside
+          // the `dimensionsMm` json field, so that is what P7 must query on.
+          constraints: { "dimensionsMm.width": { lte: limit } },
         },
       ],
     };
