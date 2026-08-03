@@ -111,7 +111,7 @@ P9 AI Layer ───┤
 ---
 
 ### P5 — Design System
-**File:** `05-design-system.md`
+**File:** [`05-design-system.md`](05-design-system.md) ✅ *written 2026-08-03 — draft, not yet reviewed*
 **Delivers:** `packages/ui` — tokens (PRD §15.2), theming with a real light mode, primitives on shadcn/ui, the motion utilities implementing every spec in §15.3, and the two density modes.
 **Also delivers `apps/web`** — the Next.js application itself is scaffolded here, because the design system needs a real route-based gallery to be reviewed in. P1 declares `apps/*` in the workspace but creates nothing under it.
 **Why it's independent:** it needs no data. Built and reviewed in isolation.
@@ -184,12 +184,13 @@ downstream of them was started, which is deliberate: P3 through P8 all assume a
 catalog exists, and **P0 has not run.** It remains the only plan that can return
 STOP, and its answer sets P3's duration and therefore the whole schedule.
 
-**Plans written:** P0, P1, P2. **P3–P11 are not yet written.** P5 is the only
-other plan that needs no data, so it is the natural next build — but it cannot
-be planned until PRD §21 decision 2 (visual direction) is settled, because the
-design system is downstream of it and typography cannot be changed cheaply once
-P5 ships. See [`docs/experience.md`](../experience.md) §15 for a competing
-proposal against PRD §15.
+**Plans written:** P0, P1, P2, P5. **P3, P4 and P6–P11 are not yet written.**
+PRD §21 decision 2 (visual direction) was **settled on 2026-08-03** in favour of
+the dimensioned-drawing direction in [`docs/experience.md`](../experience.md)
+§15, which unblocked P5 — it could not be planned while typography was open,
+because that cannot be changed cheaply once the design system ships.
+
+P5 is the next build: it needs no data, so it runs regardless of what P0 returns.
 
 ## Known gaps in this decomposition
 
