@@ -4830,7 +4830,7 @@ git commit -m "feat(engine): add advisory rules"
 
 This is the task that keeps the other eleven honest. Rules will be edited for years; the corpus is what proves an edit didn't break a neighbour.
 
-- [ ] **Step 1: Define the corpus format and write the runner test**
+- [x] **Step 1: Define the corpus format and write the runner test**
 
 `packages/engine/src/testing/corpus.ts`:
 ```ts
@@ -4879,14 +4879,14 @@ describe("golden corpus", () => {
 
 Asserting the **exact set** rather than "contains" is deliberate. A rule that starts firing where it shouldn't is a false positive, and a `toContain` assertion would never catch it.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/corpus.test.ts
 ```
 Expected: FAIL on the length assertion — the corpus is empty.
 
-- [ ] **Step 3: Build the 50 cases**
+- [x] **Step 3: Build the 50 cases**
 
 **25 valid builds** spanning: AM5 and LGA1851; ITX, mATX and ATX; air and AIO cooling; iGPU-only and discrete; single and multi-drive; budget through high-end.
 
@@ -4905,7 +4905,7 @@ Expected: FAIL on the length assertion — the corpus is empty.
 
 Each case carries a `rationale`. A corpus case without a stated reason is a case nobody can safely change later.
 
-- [ ] **Step 4: Property tests**
+- [x] **Step 4: Property tests**
 
 `packages/engine/src/properties.test.ts`:
 ```ts
@@ -4948,7 +4948,7 @@ describe("engine properties", () => {
 
 The second property is the one worth the effort. It tests the confidence invariant across thousands of generated builds rather than the handful a hand-written test covers — and it is exactly the invariant the A1 bug violated silently.
 
-- [ ] **Step 5: Declared-reads audit**
+- [x] **Step 5: Declared-reads audit**
 
 Every rule must declare every field it touches (AGENTS.md §4 invariant 4). Verify by proxy: build a `Build` whose `specs` objects are `Proxy` instances recording property access, run each rule, and compare the recorded set against `reads`.
 
@@ -4965,7 +4965,7 @@ it.each(ALL_RULES)("$id declares every field it reads", (rule) => {
 
 An undeclared read bypasses confidence gating entirely and fails silently. This test is the only thing that catches it.
 
-- [ ] **Step 6: Bundle budget**
+- [x] **Step 6: Bundle budget**
 
 ```ts
 it("stays under 15KB gzipped", async () => {
@@ -4977,7 +4977,7 @@ it("stays under 15KB gzipped", async () => {
 
 The engine ships to the browser on the builder route, under a 250KB total budget (PRD §16.1). Measure it rather than assuming.
 
-- [ ] **Step 7: Full gate and commit**
+- [x] **Step 7: Full gate and commit**
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test

@@ -66,6 +66,7 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `m2DriveCount`, `sataDeviceCount`, `bayCounts` | `(build) => number` / counts | P2.2 | built | P2.8 |
 | `aCpu`…`aCooler`, `aBuild`, `unverify` | fixture factories | P2.2 | built | **P7, P8 tests** |
 | `recordReads`, `observedReads`, `declaredReads` | Proxy-based read introspection — observes which spec fields a predicate touches, including through helpers | P2.3 | built | P2 rule tests |
+| `CORPUS`, `CorpusCase` | 50-case golden corpus; exact-set assertions on BLOCKER and WARNING | P2.12 | built | P2.12, **P8** |
 | `evaluate` | `(build, rules?) => Finding[]` | P2.3 | built | **P7, P8, P9** |
 | `evaluateRule` | `(build, rule) => Finding[]` — use in rule tests; `evaluate(build, [rule])` is prohibited there | P2.3 | built | P2 rule tests |
 | `ALL_RULES` | `Rule[]` | P2.3 | built | P2.3 default arg |
