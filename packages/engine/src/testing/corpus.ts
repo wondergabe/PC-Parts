@@ -34,7 +34,7 @@ const aio = (size: number, thickness = 27) =>
   });
 
 const frontOnly: PcCase["radiatorSupport"] = [
-  { position: "front", sizes: ["360"], maxThicknessMm: 60 },
+  { position: "front", sizes: [360], maxThicknessMm: 60 },
 ];
 
 /** An Intel-platform build, kept internally consistent. */

@@ -97,18 +97,16 @@ export function solveLayout(build: Build): Feasibility {
     };
   }
 
-  const size = String(cooler.specs.radiatorSizeMm);
+  const size = cooler.specs.radiatorSizeMm;
   const stack = cooler.specs.radiatorThicknessMm + cooler.specs.fanThicknessMm;
   const conflicts: Conflict[] = [];
 
-  // `radiatorSupport` is a relation array of { position, sizes, maxThicknessMm }
-  // whose sizes are strings, not an object keyed by position with numeric sizes.
+  // `radiatorSupport` is a relation array of { position, sizes, maxThicknessMm },
+  // not an object keyed by position.
   const candidates = MOUNT_PREFERENCE.filter((position) =>
     specs.radiatorSupport.some(
       (mount) =>
-        mount.position === position &&
-        mount.sizes.some((s) => s === size) &&
-        stack <= mount.maxThicknessMm,
+        mount.position === position && mount.sizes.includes(size) && stack <= mount.maxThicknessMm,
     ),
   );
 

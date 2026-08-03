@@ -1,0 +1,1317 @@
+{
+  "id": "2e174e08-e759-4dc7-935c-174d52c0c9ee",
+  "prevId": "44f9d343-52da-4bec-a871-11ae589a2631",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.case_radiator_mounts": {
+      "name": "case_radiator_mounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sizes": {
+          "name": "sizes",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_thickness_mm": {
+          "name": "max_thickness_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cases": {
+      "name": "cases",
+      "schema": "",
+      "columns": {
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "motherboard_support": {
+          "name": "motherboard_support",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_motherboard_width_mm": {
+          "name": "max_motherboard_width_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_gpu_length_mm": {
+          "name": "max_gpu_length_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_gpu_length_with_front_fan_mm": {
+          "name": "max_gpu_length_with_front_fan_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_gpu_thickness_slots": {
+          "name": "max_gpu_thickness_slots",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_cooler_height_mm": {
+          "name": "max_cooler_height_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_psu_length_mm": {
+          "name": "max_psu_length_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "side_panel_clearance_mm": {
+          "name": "side_panel_clearance_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "psu_form_factor_support": {
+          "name": "psu_form_factor_support",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cages_block_front_radiator": {
+          "name": "cages_block_front_radiator",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bays_25": {
+          "name": "bays_25",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bays_35": {
+          "name": "bays_35",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "front_io": {
+          "name": "front_io",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lighting_connector": {
+          "name": "lighting_connector",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expansion_slots": {
+          "name": "expansion_slots",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "included_fans": {
+          "name": "included_fans",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "volume_litres": {
+          "name": "volume_litres",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "front_panel_material": {
+          "name": "front_panel_material",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "side_panel_material": {
+          "name": "side_panel_material",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vertical_gpu_support": {
+          "name": "vertical_gpu_support",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "colour": {
+          "name": "colour",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra": {
+          "name": "extra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.coolers": {
+      "name": "coolers",
+      "schema": "",
+      "columns": {
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "socket_support": {
+          "name": "socket_support",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "height_mm": {
+          "name": "height_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tdp_rating_w": {
+          "name": "tdp_rating_w",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "radiator_size_mm": {
+          "name": "radiator_size_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "radiator_thickness_mm": {
+          "name": "radiator_thickness_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fan_thickness_mm": {
+          "name": "fan_thickness_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ram_clearance_mm": {
+          "name": "ram_clearance_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ram_clearance_height_limit_mm": {
+          "name": "ram_clearance_height_limit_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offset_design": {
+          "name": "offset_design",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "noise_dba": {
+          "name": "noise_dba",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fan_count": {
+          "name": "fan_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fan_size_mm": {
+          "name": "fan_size_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "backplate_required": {
+          "name": "backplate_required",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra": {
+          "name": "extra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cpus": {
+      "name": "cpus",
+      "schema": "",
+      "columns": {
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "socket": {
+          "name": "socket",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "microarchitecture": {
+          "name": "microarchitecture",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codename": {
+          "name": "codename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p_cores": {
+          "name": "p_cores",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "e_cores": {
+          "name": "e_cores",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "threads": {
+          "name": "threads",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_clock_mhz": {
+          "name": "base_clock_mhz",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "boost_clock_mhz": {
+          "name": "boost_clock_mhz",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tdp_w": {
+          "name": "tdp_w",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ppt_w": {
+          "name": "ppt_w",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "l2_cache_kb": {
+          "name": "l2_cache_kb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "l3_cache_kb": {
+          "name": "l3_cache_kb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memory_types": {
+          "name": "memory_types",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supported_module_classes": {
+          "name": "supported_module_classes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_memory_speed_mts": {
+          "name": "max_memory_speed_mts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memory_channels": {
+          "name": "memory_channels",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_memory_gb": {
+          "name": "max_memory_gb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ecc_support": {
+          "name": "ecc_support",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "integrated_graphics": {
+          "name": "integrated_graphics",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pcie_version": {
+          "name": "pcie_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pcie_lanes": {
+          "name": "pcie_lanes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "included_cooler": {
+          "name": "included_cooler",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlocked": {
+          "name": "unlocked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lithography_nm": {
+          "name": "lithography_nm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "release_notes": {
+          "name": "release_notes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extra": {
+          "name": "extra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.gpu_power_connectors": {
+      "name": "gpu_power_connectors",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.gpus": {
+      "name": "gpus",
+      "schema": "",
+      "columns": {
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "chipset": {
+          "name": "chipset",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vram_gb": {
+          "name": "vram_gb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vram_type": {
+          "name": "vram_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vram_bus_bits": {
+          "name": "vram_bus_bits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "boost_clock_mhz": {
+          "name": "boost_clock_mhz",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tbp_w": {
+          "name": "tbp_w",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transient_multiplier": {
+          "name": "transient_multiplier",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recommended_psu_w": {
+          "name": "recommended_psu_w",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "length_mm": {
+          "name": "length_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "height_mm": {
+          "name": "height_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thickness_mm": {
+          "name": "thickness_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot_width": {
+          "name": "slot_width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outputs": {
+          "name": "outputs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pcie_interface": {
+          "name": "pcie_interface",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fan_count": {
+          "name": "fan_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connector_types": {
+          "name": "connector_types",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra": {
+          "name": "extra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.memory_kits": {
+      "name": "memory_kits",
+      "schema": "",
+      "columns": {
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_class": {
+          "name": "module_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "speed_mts": {
+          "name": "speed_mts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_count": {
+          "name": "module_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_capacity_gb": {
+          "name": "module_capacity_gb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cas_latency": {
+          "name": "cas_latency",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timings": {
+          "name": "timings",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voltage_v": {
+          "name": "voltage_v",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ecc": {
+          "name": "ecc",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "height_mm": {
+          "name": "height_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "heat_spreader": {
+          "name": "heat_spreader",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rgb": {
+          "name": "rgb",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_type": {
+          "name": "profile_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra": {
+          "name": "extra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.motherboard_cpu_support": {
+      "name": "motherboard_cpu_support",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cpu_mpn": {
+          "name": "cpu_mpn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "min_bios_version": {
+          "name": "min_bios_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.motherboard_m2_slots": {
+      "name": "motherboard_m2_slots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot_key": {
+          "name": "slot_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lengths": {
+          "name": "lengths",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "protocols": {
+          "name": "protocols",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pcie_gen": {
+          "name": "pcie_gen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lane_source": {
+          "name": "lane_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shared_with": {
+          "name": "shared_with",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.motherboard_pcie_slots": {
+      "name": "motherboard_pcie_slots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "physical": {
+          "name": "physical",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "electrical": {
+          "name": "electrical",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gen": {
+          "name": "gen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bifurcation": {
+          "name": "bifurcation",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.motherboards": {
+      "name": "motherboards",
+      "schema": "",
+      "columns": {
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "socket": {
+          "name": "socket",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chipset": {
+          "name": "chipset",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "form_factor": {
+          "name": "form_factor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dimensions_mm": {
+          "name": "dimensions_mm",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memory_type": {
+          "name": "memory_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memory_slots": {
+          "name": "memory_slots",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_memory_gb": {
+          "name": "max_memory_gb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supported_speeds_mts": {
+          "name": "supported_speeds_mts",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sata_ports": {
+          "name": "sata_ports",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shipped_bios_version": {
+          "name": "shipped_bios_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bios_flashback": {
+          "name": "bios_flashback",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "internal_headers": {
+          "name": "internal_headers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_outputs": {
+          "name": "display_outputs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eps_connectors_required": {
+          "name": "eps_connectors_required",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vrm_phases": {
+          "name": "vrm_phases",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wifi_standard": {
+          "name": "wifi_standard",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ethernet_gbps": {
+          "name": "ethernet_gbps",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra": {
+          "name": "extra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.power_supplies": {
+      "name": "power_supplies",
+      "schema": "",
+      "columns": {
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "wattage": {
+          "name": "wattage",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "efficiency_rating": {
+          "name": "efficiency_rating",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "atx_version": {
+          "name": "atx_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "form_factor": {
+          "name": "form_factor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "length_mm": {
+          "name": "length_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "modularity": {
+          "name": "modularity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connector_types": {
+          "name": "connector_types",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fanless_mode": {
+          "name": "fanless_mode",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "warranty_years": {
+          "name": "warranty_years",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "oem_platform": {
+          "name": "oem_platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "protections": {
+          "name": "protections",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra": {
+          "name": "extra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.psu_connectors": {
+      "name": "psu_connectors",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.storage_drives": {
+      "name": "storage_drives",
+      "schema": "",
+      "columns": {
+        "part_id": {
+          "name": "part_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "interface": {
+          "name": "interface",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "form_factor": {
+          "name": "form_factor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity_gb": {
+          "name": "capacity_gb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nand_type": {
+          "name": "nand_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dram_cache": {
+          "name": "dram_cache",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq_read_mbs": {
+          "name": "seq_read_mbs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq_write_mbs": {
+          "name": "seq_write_mbs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tbw": {
+          "name": "tbw",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "double_sided": {
+          "name": "double_sided",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "heatsink_included": {
+          "name": "heatsink_included",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "heatsink_height_mm": {
+          "name": "heatsink_height_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra": {
+          "name": "extra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

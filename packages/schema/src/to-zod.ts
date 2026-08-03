@@ -38,6 +38,9 @@ function scalarToZod(field: ScalarField): z.ZodTypeAny {
         field.values === undefined ? z.string() : z.enum(field.values as [string, ...string[]]),
       );
       break;
+    case "numericArray":
+      base = z.array(z.number().int());
+      break;
     case "json":
       base = field.schema;
       break;

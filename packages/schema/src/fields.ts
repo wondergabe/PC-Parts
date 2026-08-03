@@ -62,6 +62,18 @@ export type TextArrayField<V extends string = string> = WithFlags<FieldMeta> & {
   values?: readonly V[];
 };
 
+/**
+ * A Postgres native `integer[]` column.
+ *
+ * Use this rather than `textArray` whenever the values are numbers the engine
+ * compares or orders. Holding them as strings pushes a `String()` or `Number()`
+ * coercion onto every call site, and a numeric `includes` against a string
+ * array silently never matches — a defect that compiles and reads correctly.
+ */
+export type NumericArrayField = WithFlags<NumericMeta> & {
+  kind: "numericArray";
+};
+
 /** Fields valid inside a child table — everything except another relation. */
 export type ScalarField =
   | IntField
@@ -70,6 +82,7 @@ export type ScalarField =
   | BoolField
   | EnumField
   | TextArrayField
+  | NumericArrayField
   | JsonField;
 
 /**
@@ -144,6 +157,10 @@ export function textArray<const O extends FieldMeta & { values?: readonly string
   o: O,
 ): TextArrayField & O {
   return { kind: "textArray", ...defaults, ...o } as TextArrayField & O;
+}
+
+export function numericArray<const O extends NumericMeta>(o: O): NumericArrayField & O {
+  return { kind: "numericArray", ...defaults, ...o } as NumericArrayField & O;
 }
 
 export function json<const O extends FieldMeta & { schema: ZodType<unknown> }>(

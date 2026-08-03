@@ -19,8 +19,8 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `IntField`, `FloatField`, `TextField`, `BoolField`, `EnumField<V>`, `JsonField<T>` | type aliases (not interfaces — they cannot extend both the optional-flag and required-flag shapes) | P1.3 | built | P2 |
 | `AnyField` | union of the above | P1.3 | built | P1.4, P1.6, P1.7 |
 | `Confidence` | `"VERIFIED" \| "EXTRACTED" \| "INFERRED"` | P1.3 | built | P2, P3 |
-| `int`, `float`, `text`, `bool`, `enumOf`, `json`, `textArray`, `relation` | field builders, `<const O>` generics | P1.3 | built | all category defs |
-| `TextArrayField`, `RelationField`, `ScalarField` | child-table and native-array field kinds (B1) | P1.3 | built | P1.6 |
+| `int`, `float`, `text`, `bool`, `enumOf`, `json`, `textArray`, `numericArray`, `relation` | field builders, `<const O>` generics | P1.3 | built | all category defs |
+| `TextArrayField`, `NumericArrayField`, `RelationField`, `ScalarField` | child-table and native-array field kinds (B1) | P1.3 | built | P1.6 |
 | `CategoryDef<F>` | `{ id, label, tableName, fields }` | P1.4 | built | P1.5–P1.7, P3 |
 | `defineCategory` | `<const F>(def: CategoryDef<F>) => CategoryDef<F>` | P1.4 | built | all category defs |
 | `FieldType<F>` | field → value type | P1.4 | built | P1.4 |

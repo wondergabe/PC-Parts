@@ -5,6 +5,7 @@ import type {
   FloatField,
   IntField,
   JsonField,
+  NumericArrayField,
   RelationField,
   ScalarField,
   TextArrayField,
@@ -38,15 +39,17 @@ export type ScalarType<F> = F extends EnumField<infer V>
   ? V
   : F extends TextArrayField<infer V>
     ? V[]
-    : F extends JsonField<infer T>
-      ? T
-      : F extends IntField | FloatField
-        ? number
-        : F extends TextField
-          ? string
-          : F extends BoolField
-            ? boolean
-            : never;
+    : F extends NumericArrayField
+      ? number[]
+      : F extends JsonField<infer T>
+        ? T
+        : F extends IntField | FloatField
+          ? number
+          : F extends TextField
+            ? string
+            : F extends BoolField
+              ? boolean
+              : never;
 
 /** Applies nullability to a scalar field's value type. */
 type WithNull<F> = F extends { nullable: true } ? ScalarType<F> | null : ScalarType<F>;
