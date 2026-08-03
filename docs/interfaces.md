@@ -65,9 +65,9 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `confidenceOf` | `(build, FieldRef) => Confidence` | P2.2 | built | P2.3 |
 | `m2DriveCount`, `sataDeviceCount`, `bayCounts` | `(build) => number` / counts | P2.2 | built | P2.8 |
 | `aCpu`…`aCooler`, `aBuild`, `unverify` | fixture factories | P2.2 | built | **P7, P8 tests** |
-| `evaluate` | `(build, rules?) => Finding[]` | P2.3 | planned | **P7, P8, P9** |
-| `evaluateRule` | `(build, rule) => Finding[]` — use in rule tests; `evaluate(build, [rule])` is prohibited there | P2.3 | planned | P2 rule tests |
-| `ALL_RULES` | `Rule[]` | P2.3 | planned | P2.3 default arg |
+| `evaluate` | `(build, rules?) => Finding[]` | P2.3 | built | **P7, P8, P9** |
+| `evaluateRule` | `(build, rule) => Finding[]` — use in rule tests; `evaluate(build, [rule])` is prohibited there | P2.3 | built | P2 rule tests |
+| `ALL_RULES` | `Rule[]` | P2.3 | built | P2.3 default arg |
 | `PowerEstimate` | `{ loadW, recommendedPsuW, breakdown }` | P2.4 | planned | **P7 wattage meter** |
 | `estimateLoad` | `(build) => PowerEstimate` | P2.4 | planned | P2.7, P7, P8 |
 | `fanCount` | `(build) => number` | P2.4 | planned | P2.8 |

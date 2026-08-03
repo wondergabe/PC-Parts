@@ -756,7 +756,35 @@ git commit -m "feat(engine): add build accessors and shared test fixtures"
   - `evaluate(build: Build, rules?: Rule[]): Finding[]` — severity-ordered
   - `ALL_RULES: Rule[]` — starts empty, filled by Tasks 5–9
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
+
+> **Corrections, found while implementing.** Four, none of which affect the
+> design — but the first two stop the snippets compiling, so they matter to
+> anyone copying them.
+>
+> 1. **The test snippet uses `ALL_RULES` in the `supersededBy` block but never
+>    imports it.** Add `import { ALL_RULES } from "./rules/index"`.
+> 2. **The runner snippet calls `COMPLETE_BUILD_CATEGORIES` in `applies()` but
+>    only imports types from `./types`.** It is a value, so it needs a value
+>    import alongside the `import type` line.
+> 3. **"Expected: PASS, 8 tests" is wrong** — the file as written has 8 `it`
+>    blocks in the `evaluate` describe alone, plus 4 for `supersededBy` and 2 for
+>    `phase`. The implemented version has **19**, having added: a tie-break test
+>    proving equal-severity findings sort by `ruleId` (without it the
+>    determinism test passes even if the secondary sort is deleted), a case
+>    where an *unrequested* owner stays silent and the dependent must survive,
+>    an `on_complete` rule firing on a GPU-less build, and two for `evaluateRule`
+>    — which the plan produces and the registry lists, but which the snippet
+>    never tests.
+> 4. **`index.ts` still held P1's `ENGINE_PACKAGE_VERSION` placeholder.** Nothing
+>    imported it; replaced wholesale by Step 6.
+>
+> The A2 mechanism was verified by removing it rather than by reading it:
+> replacing the `suppressionOnly` lookup with an empty array fails exactly the
+> two subset tests and no others. A suppression net that has only been seen
+> green would not distinguish a working runner from one that ignores
+> `supersededBy` entirely whenever the owner sits outside the subset — which is
+> every rule test in Tasks 5–11.
 
 `packages/engine/src/runner.test.ts`:
 ```ts
@@ -901,14 +929,14 @@ describe("phase", () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/runner.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./runner.js"`.
 
-- [ ] **Step 3: Write the runner**
+- [x] **Step 3: Write the runner**
 
 `packages/engine/src/runner.ts`:
 ```ts
@@ -1015,7 +1043,7 @@ export function evaluateRule(build: Build, rule: Rule): Finding[] {
 
 The secondary sort on `ruleId` is what makes the determinism test meaningful — without it, equal-severity findings would come back in registry order, and reordering the registry would silently break the golden corpus.
 
-- [ ] **Step 4: Create the empty registry**
+- [x] **Step 4: Create the empty registry**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -1025,14 +1053,14 @@ import type { Rule } from "../types.js";
 export const ALL_RULES: Rule[] = [];
 ```
 
-- [ ] **Step 5: Run the test**
+- [x] **Step 5: Run the test**
 
 ```bash
 pnpm vitest run packages/engine/src/runner.test.ts
 ```
 Expected: PASS, 8 tests.
 
-- [ ] **Step 6: Export the public API**
+- [x] **Step 6: Export the public API**
 
 `packages/engine/src/index.ts` (replacing the P1 placeholder):
 ```ts
@@ -1046,7 +1074,7 @@ export * from "./types.js";
 
 `./power.js` does not exist until Task 4; add that line then. Export the rest now.
 
-- [ ] **Step 7: Add the clean-baseline test**
+- [x] **Step 7: Add the clean-baseline test**
 
 `packages/engine/src/baseline.test.ts`:
 ```ts
@@ -1063,7 +1091,7 @@ describe("fixture baseline", () => {
 
 Run it now (it passes trivially against an empty registry) and keep it green through every subsequent task. The moment a new rule fires on `aBuild()`, either the rule or the fixture is wrong, and this catches it immediately rather than at Task 10.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add packages/engine/src
