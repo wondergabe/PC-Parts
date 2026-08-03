@@ -1045,9 +1045,9 @@ Beating three competitors on the build experience does not mean beating them ove
 
 ## 15. Design direction
 
-> **Status: this is a competing proposal against an open decision.** PRD §15 states plainly that it "encodes a recommended direction… a defensible default, not a locked decision," and §21 decision 2 leaves visual direction unresolved. Everything in this section is **⊕**. Where it differs from PRD §15, **the PRD's version currently stands** — this is the alternative to weigh, not a replacement.
+> **Status: adopted 2026-08-03.** This section was a competing proposal; PRD §21 decision 2 closed in its favour and **PRD §15.2 now carries the exact binding values**. Where this section and PRD §15.2 differ, the PRD wins — it is the specification, this is the rationale behind it.
 >
-> What is **not** open: the severity palette, the accessibility constraints, the motion rules, and the performance budgets. Those are specified and enforced.
+> Two values here were corrected during P5's plan review after being measured: `etch` and light `pad` both failed the 4.5:1 requirement as originally proposed. See §15.2 below.
 
 ### 15.1 The thesis
 
@@ -1059,18 +1059,22 @@ That is the direction PRD §15.1 gestures at with "precision measuring tool" and
 
 ### 15.2 Tokens
 
-**Palette.** Six named values. Severity colours are inherited unchanged from PRD §15.2 and are not restyled — this proposal touches only the neutral ramp and the single accent.
+**Palette.** Six named values. **PRD §15.2 is the source of truth for the exact hex; the table below is kept in sync with it.** Severity colours are inherited from PRD §15.2 and are not restyled here.
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
 | `substrate` | `#0E1113` | `#F2F0EA` | Page ground. Dark is near-black with a faint green cast — matte PCB, not pure black. Light is datasheet paper, not white |
 | `board` | `#171B1D` | `#FFFFFF` | Raised surfaces: cards, panels, table headers |
 | `silkscreen` | `#E8E6E0` | `#14181A` | Primary text. Warm ivory rather than pure white, which is what component lettering actually is |
-| `etch` | `#6E7679` | `#5A6265` | Secondary text, rules, dimension lines |
-| `pad` | `#C9A227` | `#8A6D12` | **The only accent.** Gold contact-finger. Interactive affordances exclusively — links, focus, active state. Never decorative |
-| severity | red / amber / blue / violet / green | same | Locked by PRD §15.2. 4.5:1 in both themes, automated-tested |
+| `etch` | `#8A9295` | `#5A6265` | Secondary text, rules, dimension lines |
+| `pad` | `#C9A227` | `#86690E` | **The only accent.** Gold contact-finger. Interactive affordances exclusively — links, focus, active state. Never decorative |
+| severity | see PRD §15.2 | **not the same values** | Theme-specific by necessity — a shared shade cannot clear 4.5:1 in both themes |
 
-**Why gold rather than the obvious accent.** A near-black surface with a single acid-green or electric-blue accent is the default AI-generated dark interface, and it reads as generic precisely because it is unrelated to the subject. Gold is on every part in the catalog. It is also *far* from all four severity hues, which matters more than taste: the accent must never be mistaken for a warning.
+**Two corrections from measurement, 2026-08-03.** `etch` was `#6E7679`, which gives **4.09:1** on dark `substrate` and **3.74:1** on dark `board` — it failed the requirement this document called automated-tested. Light `pad` was `#8A6D12` at **4.31:1**, which clears a 3:1 focus-ring minimum but not the 4.5:1 that a link colour needs, because links are text. Both were caught by computing the ratios rather than looking at them, which is the entire argument for automating it.
+
+**Why gold rather than the obvious accent.** A near-black surface with a single acid-green or electric-blue accent is the default AI-generated dark interface, and it reads as generic precisely because it is unrelated to the subject. Gold is on every part in the catalog.
+
+**What that costs, stated honestly.** The original claim that gold is *far* from all four severity hues was wrong. A conventional amber `warning` sits about **11°** from the accent in OKLCH hue — not a distinguishable difference. PRD §15.2 resolves this by making `warning` orange, buying 31°/33° of separation, at the cost of moving it closer to `blocker` red. There is no arrangement of a gold accent that clears both generously; the accent is kept safe by never appearing on a badge, and severity is kept legible by always carrying an icon and a label.
 
 **Typography.** All open-licence and self-hosted — required anyway by the CSP rule against third-party inline sources *(§16.4)* and by the 250KB builder bundle budget *(§16.1)*.
 
@@ -1080,7 +1084,7 @@ That is the direction PRD §15.1 gestures at with "precision measuring tool" and
 | Body / UI | **IBM Plex Sans** | Drawn for technical documentation. Excellent at 13–14px, which is where this product lives |
 | Numerics | **IBM Plex Mono**, tabular figures, everywhere a number appears | PRD §15.1: *"Monospace for all numbers… this single choice does more for the 'instrument' feel than anything else."* Agreed, and it is also functional — mm and watts must align in columns |
 
-**This differs from PRD §15.2, which specifies Inter or Geist.** Inter is the single most-used interface face on the web; it is a safe choice and a forgettable one. Plex has the same legibility with an origin in exactly this kind of document. The switch costs nothing at this stage and cannot be made cheaply after P5 ships.
+**PRD §15.2 previously specified Inter or Geist; it now specifies the three faces above.** Inter is the single most-used interface face on the web; it is a safe choice and a forgettable one. Plex has the same legibility with an origin in exactly this kind of document. The switch cost nothing at this stage and could not have been made cheaply after P5 ships — which is why it was decided before P5 rather than during it.
 
 Scale, spacing, radius, elevation and the two density modes are taken unchanged from PRD §15.2.
 
