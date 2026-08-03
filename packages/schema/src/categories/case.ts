@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type InferSpec, defineCategory } from "../category";
-import { bool, enumOf, int, json, relation, text, textArray } from "../fields";
+import { bool, enumOf, int, json, numericArray, relation, text, textArray } from "../fields";
 import {
   FORM_FACTORS,
   LIGHTING_CONNECTORS,
@@ -98,9 +98,10 @@ export const pcCase = defineCategory({
           description: "Where in the case the radiator mounts.",
           values: MOUNT_POSITIONS,
         }),
-        sizes: textArray({
+        sizes: numericArray({
           label: "Sizes",
-          description: "Radiator lengths this position accepts, in mm.",
+          description: "Radiator lengths this position accepts.",
+          unit: "mm",
         }),
         maxThicknessMm: int({
           label: "Max thickness",

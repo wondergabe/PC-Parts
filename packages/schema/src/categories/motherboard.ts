@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type InferSpec, defineCategory } from "../category";
-import { bool, enumOf, float, int, json, relation, text, textArray } from "../fields";
+import { bool, enumOf, float, int, json, numericArray, relation, text, textArray } from "../fields";
 import {
   FORM_FACTORS,
   LANE_SOURCES,
@@ -67,11 +67,11 @@ export const motherboard = defineCategory({
       group: "Memory",
       blocker: true,
     }),
-    supportedSpeedsMts: textArray({
+    supportedSpeedsMts: numericArray({
       label: "Supported memory speeds",
       description: "Memory speeds this board is validated for.",
+      unit: "MT/s",
       group: "Memory",
-      facetable: false,
     }),
     sataPorts: int({
       label: "SATA ports",

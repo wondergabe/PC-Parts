@@ -5026,10 +5026,16 @@ already read field-by-field, with `Fix` constraints addressing them by dotted
 path. They are on the wrong side of this line. Converting them is a P1 schema
 change and belongs in a `spec/` branch before P3 seeds.
 
-**3. Numeric enums are stored as strings.** `case.radiatorSupport.sizes` and
-`motherboard.supportedSpeedsMts` are `textArray`, so every comparison needs
-`String()` or `Number()` at the call site. That caused two defects here. Either
-type them numerically or add a `numericArray` builder to P1's field kinds.
+**3. Numeric enums were stored as strings — ✅ fixed.** `case.radiatorSupport.sizes`
+and `motherboard.supportedSpeedsMts` were `textArray`, so every comparison
+needed `String()` or `Number()` at the call site, and that caused two defects
+here. A `numericArray` field kind now maps to a native Postgres `integer[]`,
+faceted as a range rather than a checkbox list. Done on `spec/numeric-array-fields`.
+
+Worth noting how the conversion went, because it is the argument for doing the
+remaining schema work before P3 seeds: changing the two field declarations
+produced **eight type errors pointing at exactly the coercion sites**, and every
+one was mechanical. After ingestion the same change is a data migration.
 
 **4. `reads` is a machine-readable verification priority list.** All 51 rules
 now declare every field they touch, so the set of fields that can produce a

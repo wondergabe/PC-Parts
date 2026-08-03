@@ -18,7 +18,7 @@ const aio = (size: number) =>
   });
 
 /** `radiatorSupport` is a relation array, not an object keyed by position. */
-const frontOnlyMounts: Mounts = [{ position: "front", sizes: ["360"], maxThicknessMm: 60 }];
+const frontOnlyMounts: Mounts = [{ position: "front", sizes: [360], maxThicknessMm: 60 }];
 
 describe("solveLayout", () => {
   it("prefers a top mount, leaving the front clear for a long card", () => {
@@ -33,8 +33,8 @@ describe("solveLayout", () => {
   it("falls back to the front mount and tightens the GPU limit accordingly", () => {
     const narrowTop = aCase({
       radiatorSupport: [
-        { position: "top", sizes: ["240"], maxThicknessMm: 55 },
-        { position: "front", sizes: ["240", "360"], maxThicknessMm: 60 },
+        { position: "top", sizes: [240], maxThicknessMm: 55 },
+        { position: "front", sizes: [240, 360], maxThicknessMm: 60 },
       ],
     });
     const result = solveLayout(
@@ -124,8 +124,8 @@ describe("solveLayout", () => {
   it("reports one conflict per rejected mount", () => {
     const bothMountsTooTight = aCase({
       radiatorSupport: [
-        { position: "top", sizes: ["360"], maxThicknessMm: 60 },
-        { position: "front", sizes: ["360"], maxThicknessMm: 60 },
+        { position: "top", sizes: [360], maxThicknessMm: 60 },
+        { position: "front", sizes: [360], maxThicknessMm: 60 },
       ],
       maxGpuLengthMm: 300,
       maxGpuLengthWithFrontFanMm: 280,

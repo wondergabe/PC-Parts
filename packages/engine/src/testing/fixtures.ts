@@ -104,7 +104,7 @@ export function aMotherboard(overrides: Partial<Motherboard> = {}): PartOf<Mothe
     memoryType: "DDR5",
     memorySlots: 4,
     maxMemoryGb: 192,
-    supportedSpeedsMts: ["4800", "5600", "6000"],
+    supportedSpeedsMts: [4800, 5600, 6000],
     sataPorts: 4,
     m2Slots: [
       {
@@ -215,8 +215,8 @@ export function aCase(overrides: Partial<PcCase> = {}): PartOf<PcCase> {
     sidePanelClearanceMm: 45,
     psuFormFactorSupport: ["ATX"],
     radiatorSupport: [
-      { position: "top", sizes: ["240", "280", "360"], maxThicknessMm: 55 },
-      { position: "front", sizes: ["240", "360"], maxThicknessMm: 60 },
+      { position: "top", sizes: [240, 280, 360], maxThicknessMm: 55 },
+      { position: "front", sizes: [240, 360], maxThicknessMm: 60 },
     ],
     cagesBlockFrontRadiator: false,
     bays25: 2,

@@ -7,19 +7,16 @@ type RadiatorMount = PcCase["radiatorSupport"][number];
  * Case mounts whose size list includes this radiator.
  *
  * `radiatorSupport` is a relation — an array of `{ position, sizes,
- * maxThicknessMm }` — not an object keyed by position, and `sizes` holds
- * strings because the schema declares it a `textArray`. The plan's
- * `Object.entries(support)` and numeric `sizes.includes(sizeMm)` both assumed
- * otherwise; neither compiles against the schema P1 built.
+ * maxThicknessMm }` — not an object keyed by position. The plan's
+ * `Object.entries(support)` assumed otherwise and did not compile.
  */
 function mountsFor(pcCase: PartOf<PcCase>, sizeMm: number): RadiatorMount[] {
-  const wanted = String(sizeMm);
-  return pcCase.specs.radiatorSupport.filter((mount) => mount.sizes.includes(wanted));
+  return pcCase.specs.radiatorSupport.filter((mount) => mount.sizes.includes(sizeMm));
 }
 
 /** Every radiator size the case can mount anywhere, ascending. */
 function supportedSizes(pcCase: PartOf<PcCase>): number[] {
-  const sizes = pcCase.specs.radiatorSupport.flatMap((mount) => mount.sizes.map(Number));
+  const sizes = pcCase.specs.radiatorSupport.flatMap((mount) => mount.sizes);
   return [...new Set(sizes)].sort((a, b) => a - b);
 }
 

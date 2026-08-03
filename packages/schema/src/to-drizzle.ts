@@ -33,6 +33,10 @@ function fieldToColumn(name: string, field: ScalarField): ColumnBuilder {
     case "textArray":
       // Native text[], not jsonb — queryable with the @> containment operator.
       return pgText(column).array();
+    case "numericArray":
+      // Native integer[], so ordering and containment are real SQL operations
+      // rather than string comparisons.
+      return integer(column).array();
     case "bool":
       return boolean(column);
     case "json":

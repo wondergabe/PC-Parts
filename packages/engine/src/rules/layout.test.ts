@@ -22,7 +22,7 @@ const aio = (size: number) =>
   });
 
 const frontOnlyMounts: PcCase["radiatorSupport"] = [
-  { position: "front", sizes: ["360"], maxThicknessMm: 60 },
+  { position: "front", sizes: [360], maxThicknessMm: 60 },
 ];
 
 /** The build every individual rule passes and no arrangement satisfies. */

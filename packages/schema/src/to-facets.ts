@@ -40,6 +40,15 @@ export function toFacets(category: CategoryDef): Facet[] {
           facets.push({ field, label: def.label, type: "multiselect", values: def.values });
         }
         break;
+      case "numericArray":
+        // The values are ordered numbers, so a range reads better than a
+        // checkbox list — "radiators up to 360mm" rather than one box per size.
+        facets.push(
+          def.unit === undefined
+            ? { field, label: def.label, type: "range" }
+            : { field, label: def.label, unit: def.unit, type: "range" },
+        );
+        break;
       case "bool":
         facets.push({ field, label: def.label, type: "toggle" });
         break;
