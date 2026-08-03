@@ -72,11 +72,13 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `estimateLoad` | `(build) => PowerEstimate` | P2.4 | built | P2.7, P7, P8 |
 | `fanCount` | `(build) => number` | P2.4 | built | P2.8 |
 | `STANDARD_WATTAGES` | `readonly number[]` | P2.4 | built | P8 |
+| `LOAD_ESTIMATE_READS` | `readonly FieldRef[]` — every field `estimateLoad` touches; any rule calling it must spread this into its `reads` | P2.4 | built | P2.7 |
 | `MountPosition`, `Assignment`, `Conflict`, `Feasibility` | layout solver types | P2.10 | planned | **P7** renders the assignment |
 | `solveLayout` | `(build) => Feasibility` — the only place independent case maxima are composed | P2.10 | planned | P2 layout rules, **P8** |
 | `PLATFORM_RULES` | `Rule[]` — 6 BLOCKER platform rules | P2.5 | built | P2.3 |
 | `CLEARANCE_RULES` | `Rule[]` — 9 BLOCKER + 2 WARNING clearance rules | P2.6 | built | P2.3 |
-| `POWER_RULES`, `STORAGE_RULES`, `ELECTRICAL_RULES`, `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.7–2.11 | planned | P2.3 |
+| `POWER_RULES` | `Rule[]` — 5 BLOCKER, 2 WARNING, 1 OPTIMIZATION | P2.7 | built | P2.3 |
+| `STORAGE_RULES`, `ELECTRICAL_RULES`, `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.8–2.11 | planned | P2.3 |
 
 ## `@anvil/solver` — owned by P8
 

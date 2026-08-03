@@ -1,5 +1,29 @@
 import { m2DriveCount, sataDeviceCount } from "./build";
-import type { Build } from "./types";
+import type { Build, FieldRef } from "./types";
+
+/**
+ * Every spec field `estimateLoad` touches, transitively.
+ *
+ * Any rule that calls it **must spread this into its own `reads`**. AGENTS.md
+ * section 4 invariant 4 requires `reads` to list every field the predicate
+ * actually accesses, and an undeclared read bypasses confidence gating
+ * silently — the rule keeps emitting BLOCKER on data the gate never checked.
+ * A read set hidden behind a helper call is the easiest way to introduce one,
+ * so it lives here, next to the function it describes, rather than being
+ * copied into each rule and drifting.
+ */
+export const LOAD_ESTIMATE_READS: readonly FieldRef[] = [
+  { category: "cpu", field: "pptW" },
+  { category: "gpu", field: "tbpW" },
+  { category: "gpu", field: "recommendedPsuW" },
+  { category: "memory", field: "moduleCount" },
+  { category: "storage", field: "formFactor" },
+  { category: "storage", field: "interface" },
+  { category: "case", field: "includedFans" },
+  { category: "cooler", field: "fanCount" },
+  { category: "cooler", field: "type" },
+  { category: "motherboard", field: "chipset" },
+];
 
 export interface PowerEstimate {
   /** Estimated sustained system draw under full load, in watts. */

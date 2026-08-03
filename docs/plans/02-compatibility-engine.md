@@ -2395,7 +2395,7 @@ git commit -m "feat(engine): add physical clearance rules"
 
 Connector counting is the half of PSU compatibility that existing tools skip. A 1000W supply with one PCIe cable cannot power a card needing three, and total wattage says nothing about it.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/power.test.ts`:
 ```ts
@@ -2504,14 +2504,14 @@ describe("power rule quality", () => {
 
 `PSU_HEADROOM_LOW` staying silent on an undersized supply is the same one-fault-one-finding discipline as Task 6. `PSU_WATTAGE_MIN` already owns that case, and stacking a headroom warning on top of a blocker just adds noise to a problem the user is already being told about.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/rules/power.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./power.js"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 `packages/engine/src/rules/power.ts`:
 ```ts
@@ -2778,7 +2778,52 @@ export const POWER_RULES: Rule[] = [
 
 `PSU_TRANSIENT_RISK` is the rule no competitor has, and it explains a symptom users otherwise can't diagnose: a nominally adequate supply tripping over-current protection during a GPU spike, which presents as the machine switching off mid-game. Naming that symptom in the `detail` is the point.
 
-- [ ] **Step 4: Register the rules**
+> **Corrections, found while implementing.** The first is the one the Task 4
+> note warned about, and it is the highest-severity class of defect in this
+> engine.
+>
+> **1. ⚠ Four rules under-declare their `reads` by seven fields each.**
+> `PSU_WATTAGE_MIN`, `PSU_HEADROOM_LOW`, `PSU_OVERSIZED` and
+> `PSU_TRANSIENT_RISK` all call `estimateLoad`, which reads **ten** fields
+> across six categories. The plan declares three: `psu.wattage`, `cpu.pptW`,
+> `gpu.tbpW`.
+>
+> The seven missing are `gpu.recommendedPsuW`, `memory.moduleCount`,
+> `storage.formFactor`, `storage.interface`, `case.includedFans`,
+> `cooler.fanCount`, `cooler.type` and `motherboard.chipset`. Every one of them
+> feeds the wattage figure these rules block on, and AGENTS.md §4 invariant 4
+> makes each an undeclared read — so `PSU_WATTAGE_MIN` would emit **BLOCKER on
+> data confidence gating never checked**, with nothing visibly wrong.
+>
+> The fix is not to paste ten refs into four rules, which drifts the moment
+> `estimateLoad` changes. `LOAD_ESTIMATE_READS` is now exported from
+> `power.ts`, beside the function it describes, and each rule spreads it. A test
+> pins the helper's own set, so adding a field to `estimateLoad` without
+> updating it fails rather than silently opening a gating hole in four rules at
+> once.
+>
+> A rule that reads a field directly *and* reaches it through the spread
+> declares it twice, which the exact-match `reads` test catches; a local
+> `distinct()` dedupes at construction rather than making the rule's own read
+> implicit.
+>
+> **2. `psu.connectors` is a relation array, not an object map.** `psuHas` casts
+> it to `Record<string, number>` and indexes by type. The cast compiles, so
+> nothing fails at build time — every lookup just returns `undefined` at
+> runtime, `?? 0` turns that into zero, and **every connector-counting rule
+> fires on every build**. The test fixtures share the assumption, passing
+> `connectors: { eps8: 1, … }`. Both corrected to arrays of `{ type, count }`,
+> summed by type.
+>
+> This is the same drift already corrected in the fixtures and again in Task 6's
+> `radiatorSupport`. It is worth noting that of the three, only this one would
+> have shipped silently: the other two failed to compile.
+>
+> **3. The three stray `]` recur** in the quality tests.
+>
+> **4. Non-null assertions throughout**, as Tasks 5 and 6.
+
+- [x] **Step 4: Register the rules**
 
 `packages/engine/src/rules/index.ts`:
 ```ts
@@ -2791,14 +2836,14 @@ import { POWER_RULES } from "./power.js";
 export const ALL_RULES: Rule[] = [...PLATFORM_RULES, ...CLEARANCE_RULES, ...POWER_RULES];
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 ```bash
 pnpm vitest run packages/engine/src
 ```
 Expected: PASS, with the Task 3 baseline still clean.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/rules
