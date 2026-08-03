@@ -72,7 +72,7 @@ P9 AI Layer ───┤
 ---
 
 ### P1 — Foundations & Spec Schema System
-**File:** `01-foundations.md` ✅ *written*
+**File:** [`01-foundations.md`](01-foundations.md) ✅ **complete — merged 2026-08-03**
 **Delivers:** A monorepo where one TypeScript file per part category generates the Drizzle table, TypeScript types, Zod validators, and filter facet config — with tests proving each output.
 **Why first:** PRD §11.3 makes this the single source of truth for six downstream consumers. Every other plan imports from it. Building it wrong means six places drift.
 **Exit:** All 8 categories defined; `pnpm generate` produces migrations + types; a test asserts every BLOCKER-flagged field in PRD Appendix A exists in the definitions.
@@ -86,6 +86,7 @@ P9 AI Layer ───┤
 **Why it can be built early:** it consumes typed part objects, not a database. It's built entirely against fixtures, so it needs no real catalog and no UI. This is the highest-value, lowest-dependency work in the project.
 **Key content:** the rule DSL (`id`/`severity`/`requires`/`reads`/`predicate`/`message`/`fixes`), confidence gating (PRD §10.1 — no BLOCKER on unverified fields), the 50-build golden corpus, boundary tests on every clearance rule (160mm cooler in a 160mm case passes; 161mm fails), property-based crash tests.
 **Exit:** Every rule has pass/fail/boundary tests. Golden corpus green. Zero runtime dependencies verified by an automated check. Bundle size under 15KB gzipped.
+**Delivered:** 56 rules (28 BLOCKER, 15 WARNING, 10 INFO, 3 OPTIMIZATION), 532 tests, bundle 12,740 bytes gzipped. Adds `CASE_LAYOUT_FEASIBILITY` — the composition pass no single-constraint rule can replace.
 **Estimate:** 8–12 days
 
 ---
@@ -175,6 +176,21 @@ P9 AI Layer ───┤
 
 ---
 
+## Status, 2026-08-03
+
+**P1 and P2 are complete and merged.** Both were built ahead of P0 because
+neither depends on data — P1 defines the schema, P2 evaluates fixtures. Nothing
+downstream of them was started, which is deliberate: P3 through P8 all assume a
+catalog exists, and **P0 has not run.** It remains the only plan that can return
+STOP, and its answer sets P3's duration and therefore the whole schedule.
+
+**Plans written:** P0, P1, P2. **P3–P11 are not yet written.** P5 is the only
+other plan that needs no data, so it is the natural next build — but it cannot
+be planned until PRD §21 decision 2 (visual direction) is settled, because the
+design system is downstream of it and typography cannot be changed cheaply once
+P5 ships. See [`docs/experience.md`](../experience.md) §15 for a competing
+proposal against PRD §15.
+
 ## Known gaps in this decomposition
 
 Surfaced by adversarial review; each needs an owner before the plan it belongs to starts.
@@ -212,8 +228,8 @@ There is one developer. There are no parallel tracks. The only work that genuine
 |---|---|---|
 | 1–2 | **P0 Data Feasibility Gate** | Source applications go out on day one — they have the longest lead time and are outside your control |
 | — | **Decision point** | GO / DESCOPE / STOP. Everything below is conditional on this |
-| 3–4 | P1 Foundations & Spec Schema | Schema shaped by what P0 learned about sourceable fields |
-| 5–7 | P2 Compatibility Engine | Includes the layout-feasibility pass; fixture-driven, needs no catalog |
+| ~~3–4~~ | ~~P1 Foundations & Spec Schema~~ ✅ done | Built ahead of P0; depends on nothing but itself |
+| ~~5–7~~ | ~~P2 Compatibility Engine~~ ✅ done | Built ahead of P0; fixture-driven, needs no catalog |
 | 8–9 | P5 Design System | |
 | 10–13 | P3 Database & Catalog Seeding | **Longest single plan.** Duration set by P0's measured verification rate, not by an estimate |
 | 14–16 | P4 Price Ingestion | Adapters shaped by which sources P0 actually secured |
