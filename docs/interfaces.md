@@ -74,14 +74,16 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `fanCount` | `(build) => number` | P2.4 | built | P2.8 |
 | `STANDARD_WATTAGES` | `readonly number[]` | P2.4 | built | P8 |
 | `LOAD_ESTIMATE_READS` | `readonly FieldRef[]` — every field `estimateLoad` touches; any rule calling it must spread this into its `reads` | P2.4 | built | P2.7 |
-| `MountPosition`, `Assignment`, `Conflict`, `Feasibility` | layout solver types | P2.10 | planned | **P7** renders the assignment |
-| `solveLayout` | `(build) => Feasibility` — the only place independent case maxima are composed | P2.10 | planned | P2 layout rules, **P8** |
+| `MountPosition`, `Assignment`, `Conflict`, `Feasibility` | layout solver types | P2.10 | built | **P7** renders the assignment |
+| `solveLayout` | `(build) => Feasibility` — the only place independent case maxima are composed | P2.10 | built | P2 layout rules, **P8** |
+| `LAYOUT_READS` | `readonly FieldRef[]` — every field `solveLayout` touches; any rule calling it must spread this | P2.10 | built | P2.10 rules |
 | `PLATFORM_RULES` | `Rule[]` — 6 BLOCKER platform rules | P2.5 | built | P2.3 |
 | `CLEARANCE_RULES` | `Rule[]` — 9 BLOCKER + 2 WARNING clearance rules | P2.6 | built | P2.3 |
 | `POWER_RULES` | `Rule[]` — 5 BLOCKER, 2 WARNING, 1 OPTIMIZATION | P2.7 | built | P2.3 |
 | `STORAGE_RULES` | `Rule[]` — 4 BLOCKER + 6 WARNING; owns M.2 slot assignment | P2.8 | built | P2.3 |
 | `ELECTRICAL_RULES` | `Rule[]` — 3 BLOCKER + 4 WARNING; two are no-POST failures | P2.9 | built | P2.3 |
-| `ADVISORY_RULES`, `LAYOUT_RULES` | `Rule[]` | P2.10–2.11 | planned | P2.3 |
+| `LAYOUT_RULES` | `Rule[]` — `CASE_LAYOUT_FEASIBILITY` (BLOCKER), `RADIATOR_VRM_CONFLICT` (WARNING) | P2.10 | built | P2.3 |
+| `ADVISORY_RULES` | `Rule[]` | P2.11 | planned | P2.3 |
 
 ## `@anvil/solver` — owned by P8
 

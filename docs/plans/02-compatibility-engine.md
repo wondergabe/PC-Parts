@@ -3984,7 +3984,7 @@ This is **not** the full per-case-configuration model with named layouts and com
 | Whether drive cages must be removed, and whether that loses required bays | Riser and vertical-mount geometry |
 | Reporting the binding conflict when no assignment works | Per-fan-position airflow modelling |
 
-- [ ] **Step 1: Write the failing test for the solver**
+- [x] **Step 1: Write the failing test for the solver**
 
 `packages/engine/src/layout.test.ts`:
 ```ts
@@ -4081,14 +4081,14 @@ describe("solveLayout", () => {
 
 The third test is the whole point. Run it against the current engine and every individual rule passes — that build reports "all checks passed" today.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/layout.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./layout.js"`.
 
-- [ ] **Step 3: Write the solver**
+- [x] **Step 3: Write the solver**
 
 `packages/engine/src/layout.ts`:
 ```ts
@@ -4218,7 +4218,38 @@ export function solveLayout(build: Build): Feasibility {
 
 Two properties worth naming. The mount preference order is **fixed, not searched** — that keeps the function deterministic and its output explainable, which matters because P7 renders the assignment to the user. And a failed candidate records a conflict rather than returning immediately, so when nothing works the user sees *why each option failed*, not just that it did.
 
-- [ ] **Step 4: Write the failing rule test**
+> **Corrections, found while implementing.**
+>
+> 1. **`radiatorSupport` is indexed as an object throughout** — `specs.radiatorSupport[position]`
+>    in the solver and `{ top: {…}, front: {…} }` in both test files. It is a
+>    relation array of `{ position, sizes, maxThicknessMm }` whose `sizes` are
+>    strings. Fourth appearance of this same drift, after the fixtures, Task 6
+>    and Task 7.
+> 2. **⚠ Both rules under-declare `reads`.** They call `solveLayout`, which
+>    touches **eleven** fields; `CASE_LAYOUT_FEASIBILITY` declares ten and omits
+>    `cooler.type` — the field that decides whether there is a radiator at all —
+>    and `RADIATOR_VRM_CONFLICT` declares three. Same transitive-read shape as
+>    `estimateLoad` in Task 7, and the same fix: `LAYOUT_READS` is exported from
+>    `layout.ts` beside the solver and both rules spread it. The Proxy-based
+>    conformance test from the review fixes catches this class automatically now.
+> 3. **Non-null assertions** in both rules and `build.memory[0]!`, as Tasks 5–9.
+>
+> **Step 6 is already done** — `case.cagesBlockFrontRadiator` exists in P1.
+>
+> **One test strengthened.** The plan checks the infeasible build with
+> `evaluateRule`, which runs one rule, so it cannot actually demonstrate the
+> claim the task is built on. The implemented version runs the **whole registry**
+> and asserts exactly one BLOCKER, from `CASE_LAYOUT_FEASIBILITY`. That is the
+> real evidence that no single-constraint rule catches it: the card is inside
+> the case's stated maximum, the radiator has a mount taking its size and
+> thickness, the drives fit their bays, and the machine still cannot be built.
+>
+> It asserts on BLOCKERs rather than on all findings because
+> `GPU_LENGTH_WITH_FANS` does warn — it is the partial hand-rolled version of
+> this check, and it degrades to "your front fans have to come out" rather than
+> "these do not go together".
+
+- [x] **Step 4: Write the failing rule test**
 
 `packages/engine/src/rules/layout.test.ts`:
 ```ts
@@ -4280,7 +4311,7 @@ describe("RADIATOR_VRM_CONFLICT", () => {
 
 `RADIATOR_VRM_CONFLICT` is only answerable once the mount is known, which is why it lives here rather than in Task 6. It was deferred out of Task 9 for the same reason.
 
-- [ ] **Step 5: Write the rules**
+- [x] **Step 5: Write the rules**
 
 `packages/engine/src/rules/layout.ts`:
 ```ts
@@ -4369,13 +4400,13 @@ export const LAYOUT_RULES: Rule[] = [CASE_LAYOUT_FEASIBILITY, RADIATOR_VRM_CONFL
 
 `CASE_LAYOUT_FEASIBILITY` is superseded by the three single-constraint rules on purpose. If the card simply doesn't fit the case at all, `CLEARANCE_GPU_LENGTH` gives the clearer message. This rule should speak only when each part is individually fine — which is exactly the case nothing else catches.
 
-- [ ] **Step 6: Add the required case field to P1**
+- [x] **Step 6: Add the required case field to P1**
 
 `case.cagesBlockFrontRadiator` — `bool`, `blocker: true`. Add to P1's case definition, its coverage test, and PRD Appendix A.
 
 Description for the tooltip: *"Whether the drive cages must be removed to fit a front radiator."*
 
-- [ ] **Step 7: Register and run**
+- [x] **Step 7: Register and run**
 
 ```ts
 export const ALL_RULES: Rule[] = [
@@ -4389,7 +4420,7 @@ pnpm lint && pnpm typecheck && pnpm test
 ```
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add packages/engine/src
@@ -4411,7 +4442,7 @@ git commit -m "feat(engine): add case layout feasibility solver"
 
 These never block anything. They are the difference between a tool that validates and a tool that teaches — PRD §5.1's novice-first promise lives here. `MEM_ASYMMETRIC_POPULATION` is the replacement A5 owes for the deleted `MEM_CHANNEL_CONFIG` blocker.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/rules/advisory.test.ts`:
 ```ts
