@@ -47,7 +47,7 @@ Every task's requirements implicitly include this section.
 
 | File | Responsibility |
 |---|---|
-| `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts` | Workspace root config |
+| `package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts` | Workspace root config |
 | `.github/workflows/ci.yml` | Typecheck, lint, test on every push |
 | `packages/schema/src/fields.ts` | Field primitive types + builder functions |
 | `packages/schema/src/category.ts` | `defineCategory`, `InferSpec<T>`, `CategoryDef` |
@@ -69,7 +69,7 @@ Tests are colocated as `*.test.ts` beside each source file (Vitest default).
 ## Task 1: Workspace scaffold and CI
 
 **Files:**
-- Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts`, `.npmrc`, `.gitignore`
+- Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts`, `.npmrc`, `.gitignore`
 - Create: `.github/workflows/ci.yml`
 - Create: `packages/schema/package.json`, `packages/schema/tsconfig.json`, `packages/schema/src/index.ts`
 - Test: `packages/schema/src/smoke.test.ts`
@@ -109,7 +109,7 @@ engine-strict=true
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --build --force",
+    "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check .",
     "lint:fix": "biome check --write ."
   },
@@ -120,6 +120,17 @@ engine-strict=true
   }
 }
 ```
+
+`tsconfig.json` — the root project the typecheck script compiles. **Separate from `tsconfig.base.json`**: the base holds shared compiler options that packages extend, this one selects the files to check.
+
+```json
+{
+  "extends": "./tsconfig.base.json",
+  "include": ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts", "*.config.ts"]
+}
+```
+
+> **Correction found during implementation.** Revision 1 used `tsc --build --force`, which fails with `TS5083: Cannot read file tsconfig.json` because `--build` requires a root project. `--build` also implies project references and `composite: true`, which conflicts with the `noEmit: true` these packages need — they publish TypeScript source directly and never emit declarations. Plain `tsc -p` over a root project that globs every package is the correct shape here.
 
 `tsconfig.base.json`:
 ```json
