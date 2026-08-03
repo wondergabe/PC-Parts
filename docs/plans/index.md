@@ -82,11 +82,11 @@ P9 AI Layer ───┤
 
 ### P2 — Compatibility Engine
 **File:** `02-compatibility-engine.md`
-**Delivers:** `packages/engine` — a pure, zero-dependency, isomorphic `evaluate(build, catalog) → Finding[]`. All 30 BLOCKER rules, 16 WARNING, 8 INFO, 5 OPTIMIZATION from PRD Appendix B, plus the power estimation model from §10.3.
+**Delivers:** `packages/engine` — a pure, zero-dependency, isomorphic `evaluate(build, catalog) → Finding[]`. The rules of PRD Appendix B — *prospectively* 30 BLOCKER, 16 WARNING, 8 INFO, 5 OPTIMIZATION; see **Delivered** below for what was actually built — plus the power estimation model from §10.3.
 **Why it can be built early:** it consumes typed part objects, not a database. It's built entirely against fixtures, so it needs no real catalog and no UI. This is the highest-value, lowest-dependency work in the project.
 **Key content:** the rule DSL (`id`/`severity`/`requires`/`reads`/`predicate`/`message`/`fixes`), confidence gating (PRD §10.1 — no BLOCKER on unverified fields), the 50-build golden corpus, boundary tests on every clearance rule (160mm cooler in a 160mm case passes; 161mm fails), property-based crash tests.
 **Exit:** Every rule has pass/fail/boundary tests. Golden corpus green. Zero runtime dependencies verified by an automated check. Bundle size under 15KB gzipped.
-**Delivered:** 56 rules (28 BLOCKER, 15 WARNING, 10 INFO, 3 OPTIMIZATION), 532 tests, bundle 12,740 bytes gzipped. Adds `CASE_LAYOUT_FEASIBILITY` — the composition pass no single-constraint rule can replace.
+**Delivered:** 56 rules (28 BLOCKER, 15 WARNING, 10 INFO, 3 OPTIMIZATION) — counted from `ALL_RULES`, 2026-08-03 — 532 tests across 28 files, bundle 12,740 bytes gzipped against a 15,360 budget. Adds `CASE_LAYOUT_FEASIBILITY` — the composition pass no single-constraint rule can replace.
 **Estimate:** 8–12 days
 
 ---
