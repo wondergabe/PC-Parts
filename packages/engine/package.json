@@ -6,5 +6,8 @@
   "main": "./src/index.ts",
   "exports": { ".": "./src/index.ts" },
   "dependencies": {},
-  "devDependencies": { "@anvil/schema": "workspace:*" }
+  "devDependencies": {
+    "@anvil/schema": "workspace:*",
+    "fast-check": "^3.23.1"
+  }
 }

@@ -51,15 +51,16 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 
 | Symbol | Signature | Task | Status | Consumed by |
 |---|---|---|---|---|
-| `Severity` | `"BLOCKER" \| "WARNING" \| "INFO" \| "OPTIMIZATION"` | P2.1 | planned | P6, P7, P8 |
-| `PartOf<S>` | `{ partId, mpn, name, specs: S, confidence }` | P2.1 | planned | P7, P8 |
-| `Build` | slot record; `memory`/`storage` are arrays | P2.1 | planned | **P7, P8, P9** |
-| `Fix` | `{ kind, category, description, constraints? }` | P2.1 | planned | P7 one-click fixes |
-| `FieldRef` | `{ category, field }` | P2.1 | planned | P2 rules |
-| `Finding` | `{ ruleId, severity, title, detail, parts, fixes, downgradedFrom? }` | P2.1 | planned | **P7, P8, P9** |
-| `Rule`, `RuleResult` | declarative rule contract, incl. `supersededBy` and `phase` | P2.1 | planned | P2 rule files |
-| `RulePhase` | `"always" \| "on_complete"` | P2.1 | planned | P2 rule files |
-| `COMPLETE_BUILD_CATEGORIES` | `CategoryId[]` — excludes `gpu`, which is conditionally optional | P2.1 | planned | P2.3 |
+| `Severity` | `"BLOCKER" \| "WARNING" \| "INFO" \| "OPTIMIZATION"` | P2.1 | built | P6, P7, P8 |
+| `PartOf<S>` | `{ partId, mpn, name, specs: S, confidence }` | P2.1 | built | P7, P8 |
+| `Build` | slot record; `memory`/`storage` are arrays | P2.1 | built | **P7, P8, P9** |
+| `Fix` | `{ kind, category, description, constraints? }` | P2.1 | built | P7 one-click fixes |
+| `FieldRef` | `{ category, field }` | P2.1 | built | P2 rules |
+| `Finding` | `{ ruleId, severity, title, detail, parts, fixes, downgradedFrom? }` | P2.1 | built | **P7, P8, P9** |
+| `Rule`, `RuleResult` | declarative rule contract, incl. `supersededBy` and `phase` | P2.1 | built | P2 rule files |
+| `RulePhase` | `"always" \| "on_complete"` | P2.1 | built | P2 rule files |
+| `COMPLETE_BUILD_CATEGORIES` | `CategoryId[]` — excludes `gpu`, which is conditionally optional | P2.1 | built | P2.3 |
+| `CategoryId` | **re-export only** — owned by P1.8, not redeclared here | P2.1 | built | P2 rules, P7, P8 |
 | `hasRequired` | `(build, CategoryId[]) => boolean` | P2.2 | planned | P2.3 |
 | `confidenceOf` | `(build, FieldRef) => Confidence` | P2.2 | planned | P2.3 |
 | `m2DriveCount`, `sataDeviceCount`, `bayCounts` | `(build) => number` / counts | P2.2 | planned | P2.8 |

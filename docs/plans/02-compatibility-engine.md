@@ -115,7 +115,7 @@ This plan therefore implements **30 BLOCKER, 16 WARNING, 8 INFO, and 2 OPTIMIZAT
 - Consumes: `InferSpec`, category types from `@anvil/schema` (type-only)
 - Produces: `Severity`, `Confidence`, `PartOf<S>`, `Build`, `Finding`, `Fix`, `FieldRef`, `Rule`, `RuleResult`
 
-- [ ] **Step 1: Add dev dependencies**
+- [x] **Step 1: Add dev dependencies**
 
 `packages/engine/package.json` — `dependencies` stays empty, which the P1 Task 9 test already enforces:
 
@@ -135,7 +135,7 @@ This plan therefore implements **30 BLOCKER, 16 WARNING, 8 INFO, and 2 OPTIMIZAT
 }
 ```
 
-- [ ] **Step 2: Write the failing purity test**
+- [x] **Step 2: Write the failing purity test**
 
 `packages/engine/src/purity.test.ts`:
 ```ts
@@ -184,7 +184,7 @@ describe("engine purity", () => {
 
 This is the plan's most important test and it looks like housekeeping. The engine ships to the browser on the builder route under a 250KB budget (PRD §16.1), and one careless `import { z } from "zod"` months from now silently blows it. Determinism matters for the same reason it matters in P8 — identical input must produce identical findings, or the golden corpus in Task 10 becomes flaky and stops being trusted.
 
-- [ ] **Step 3: Run the test to verify it fails**
+- [x] **Step 3: Run the test to verify it fails**
 
 ```bash
 pnpm install
@@ -192,7 +192,23 @@ pnpm vitest run packages/engine/src/purity.test.ts
 ```
 Expected: FAIL on "finds source files to check" — only `index.ts` exists and the glob finds it, so this may pass; the meaningful failure arrives once `types.ts` lands. Confirm the suite runs.
 
-- [ ] **Step 4: Write the core types**
+> **Correction, found while implementing.** It passed, 3/3 — and the step as
+> written has no way to fail, because a guard test asserts a *constraint* rather
+> than a behaviour. There is no red state to observe: `index.ts` was already
+> clean, and adding `types.ts` keeps it clean, so this test is green on every
+> commit it will ever see. The instruction "run it to verify it fails" is not
+> satisfiable here, and ticking it on a green run would record a step nobody
+> performed.
+>
+> What was done instead, and what every future guard test in this plan should
+> do: **violate the constraint on purpose and watch the guard bite.** A
+> temporary `purity-probe.ts` containing a runtime `import fc from "fast-check"`
+> and a `Date.now()` call failed both checks, each naming the offending file and
+> import, and was then deleted. That is the guard-test equivalent of the red
+> step, and it is the only thing that distinguishes a working guard from a
+> regex that matches nothing.
+
+- [x] **Step 4: Write the core types**
 
 `packages/engine/src/types.ts`:
 > **Correction, found while implementing.** This snippet originally declared its
@@ -324,14 +340,14 @@ export const COMPLETE_BUILD_CATEGORIES: CategoryId[] = [
 ];
 ```
 
-- [ ] **Step 5: Run the test**
+- [x] **Step 5: Run the test**
 
 ```bash
 pnpm vitest run packages/engine/src/purity.test.ts
 ```
 Expected: PASS, 3 tests. The `@anvil/schema` import is `import type`, so the external-import check passes.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine
