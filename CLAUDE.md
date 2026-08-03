@@ -21,6 +21,7 @@ If `AGENTS.md` and a plan document disagree, `AGENTS.md` wins and the plan has a
 | Path | Contents |
 |---|---|
 | [`docs/PRD.md`](docs/PRD.md) | Product requirements |
+| [`docs/experience.md`](docs/experience.md) | Site map, screen-by-screen UX spec, competitive teardown, and the end-to-end data flow. Derived from the PRD — where they disagree, the PRD wins |
 | [`docs/plans/index.md`](docs/plans/index.md) | Plan decomposition, dependency graph, sequencing |
 | [`docs/plans/NN-*.md`](docs/plans/) | Implementation plans, numbered in dependency order |
 | [`docs/interfaces.md`](docs/interfaces.md) | Which plan and task owns each exported symbol |
