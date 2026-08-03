@@ -119,6 +119,16 @@ Every task's requirements implicitly include this section.
 | `tsconfig.base.json` | No `jsx` option; `"lib": ["ES2023"]`; `"types": ["node"]` | Add `"jsx": "react-jsx"` and `"DOM"`/`"DOM.Iterable"` to `lib`. `document`, `window`, `matchMedia` and `localStorage` are what Tasks 3, 4 and 8 are built on |
 | `vitest.config.ts` | No `environment` | `jsdom` (or `happy-dom`) for `packages/ui`, `node` elsewhere. Testing Library cannot render otherwise |
 
+> **Demonstrated, not deduced — 2026-08-03.** Three probes were added to `packages/engine/src` and removed again:
+>
+> | Probe | Result |
+> |---|---|
+> | `probeA.tsx` containing `export const probeA: number = "definitely not a number";` | `pnpm typecheck` reported **nothing**. The file was never compiled |
+> | `probeB.ts` containing `document.title` | `error TS2584: Cannot find name 'document'. … Try changing the 'lib' compiler option to include 'dom'` |
+> | `probeC.test.tsx` containing `expect(1).toBe(2)` | `pnpm test` reported **532 passed across 28 files** — unchanged. A test that cannot pass was never collected |
+>
+> Reproduce these before fixing the configs and after. The third is the one to internalise: the suite reported fully green with a guaranteed-failing test sitting in the source tree.
+
 - [ ] **Step 2: Install and pin exact versions**
 
 React 19.x, Next 15.x, Tailwind 4.x, `@testing-library/react`, `@testing-library/user-event`, `jsdom`, `@playwright/test`, `@axe-core/playwright`. **Pin exact versions** — an unpinned scaffold does not necessarily produce Next 15. Record TypeScript as 5.9.3 or pin the root to 5.7.2; the plan and the lockfile currently disagree.
