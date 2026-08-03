@@ -747,12 +747,47 @@ export type ScalarType<F> = F extends EnumField<infer V>
           ? boolean
           : never;
 
-/** The row type for a category: every field, with nullable fields widened to include null. */
-export type InferSpec<C extends CategoryDef> = {
-  [K in keyof C["fields"]]: C["fields"][K] extends { nullable: true }
-    ? FieldType<C["fields"][K]> | null
-    : FieldType<C["fields"][K]>;
+/** Applies nullability to a scalar field's value type. */
+type WithNull<F> = F extends { nullable: true } ? ScalarType<F> | null : ScalarType<F>;
+
+/**
+ * The row type of a `relation()` child table.
+ *
+ * `-readonly` is deliberate. The builders use `const` type parameters, which
+ * make every key readonly — correct for the definition, wrong for the row it
+ * describes. Without it consumers get `{ readonly pcieGen: number }` and
+ * cannot construct a row.
+ */
+export type ChildRow<F extends Record<string, ScalarField>> = {
+  -readonly [K in keyof F]: WithNull<F[K]>;
 };
+
+export type FieldType<F> = F extends RelationField ? ChildRow<F["fields"]>[] : ScalarType<F>;
+
+/**
+ * The row type for a category: every field, with nullable fields widened to
+ * include null and relations expanded to arrays of their child row type.
+ */
+export type InferSpec<C extends CategoryDef> = {
+  -readonly [K in keyof C["fields"]]: C["fields"][K] extends RelationField
+    ? ChildRow<C["fields"][K]["fields"]>[]
+    : WithNull<C["fields"][K]>;
+};
+
+> **Two corrections found during implementation.**
+>
+> **1. `relation()` must return `O & { kind }`, not `RelationField & O`.** Every
+> other builder intersects with its field type, but `RelationField.fields` is
+> declared `Record<string, ScalarField>` — intersecting drags that index
+> signature into the result, so `ChildRow` maps over `string` rather than the
+> real field names and every child column resolves to `never`.
+>
+> **2. Mapped types need `-readonly`.** `const` type parameters make every key
+> of a definition readonly. Correct for the definition, wrong for the row type
+> it produces: without the modifier `InferSpec` yields
+> `{ readonly pcieGen: number }`, which no consumer can construct.
+>
+> Both were invisible to `pnpm test` and caught only by `pnpm typecheck`.
 
 /**
  * Field names that feed BLOCKER compatibility rules. These require VERIFIED
