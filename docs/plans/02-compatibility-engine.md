@@ -5014,17 +5014,29 @@ targeted one, and P3's own estimate is 15–20 days of human time. Add
 `part_field_confidence` model. This is a P3 schema decision, not a P1 spec
 field.
 
-**2. Anything a rule filters or counts must be a `relation`, never `json`.**
+**2. Anything a rule *filters or counts* must be a `relation`, never `json`.**
 Four times in this plan, code treated a relation array as a keyed object.
 Three failed to compile. The fourth — `psuHas` casting `psu.connectors` to
 `Record<string, number>` — compiled fine and would have returned `undefined`
 for every lookup at runtime, coalesced to zero, and fired every
 connector-counting rule on every build.
 
-`motherboard.internalHeaders` and `case.frontIo` are currently `json` and are
-already read field-by-field, with `Fix` constraints addressing them by dotted
-path. They are on the wrong side of this line. Converting them is a P1 schema
-change and belongs in a `spec/` branch before P3 seeds.
+The distinction that matters is **variable-length and filtered** versus
+**fixed and named**:
+
+| Shape | Kind | Why |
+|---|---|---|
+| `psu.connectors`, `gpu.powerConnectors`, `case.radiatorSupport`, `motherboard.m2Slots` | `relation` | Rules filter by type or position and sum counts, and the vocabulary is open — new connector standards and mount positions appear |
+| `motherboard.internalHeaders`, `case.frontIo` | `json` | Rules read named subfields (`.fan`, `.argb`, `.usbC`), never filter. The field set is closed and the `json()` Zod schema validates it at ingestion |
+
+> **Correction, 2026-08-03.** An earlier revision of this note claimed
+> `internalHeaders` and `frontIo` were "on the wrong side of this line" and
+> should be converted. That was wrong, and checking the call sites is what
+> showed it: every access is a named subfield read, not a filter. Converting
+> them would add a join per board to fetch six fixed integers, and would remove
+> no failure mode — the `psuHas` bug came from code assuming the wrong shape for
+> a genuinely variable-length list, which these are not. The rule stands; its
+> application to those two fields did not.
 
 **3. Numeric enums were stored as strings — ✅ fixed.** `case.radiatorSupport.sizes`
 and `motherboard.supportedSpeedsMts` were `textArray`, so every comparison
