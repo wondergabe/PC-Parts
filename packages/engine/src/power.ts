@@ -2,6 +2,32 @@ import { m2DriveCount, sataDeviceCount } from "./build";
 import type { Build, FieldRef } from "./types";
 
 /**
+ * Every field `estimateTransientPeakW` touches.
+ *
+ * Deliberately **separate** from `LOAD_ESTIMATE_READS` rather than folded into
+ * it. `LOAD_ESTIMATE_READS` is spread into PSU_WATTAGE_MIN, which is a BLOCKER.
+ * `transientMultiplier` is not a figure manufacturers publish, so it will
+ * usually sit below VERIFIED — and adding it to the load set would gate the
+ * engine's headline power check on it, silently downgrading that BLOCKER to a
+ * WARNING on nearly every build. A rule that only needs the sustained load must
+ * not inherit the confidence of a field it never reads.
+ */
+export const TRANSIENT_ESTIMATE_READS: readonly FieldRef[] = [
+  { category: "gpu", field: "tbpW" },
+  { category: "gpu", field: "transientMultiplier" },
+];
+
+/**
+ * The momentary peak a graphics card can pull, in watts. `null` when the build
+ * has no card — not `0`, which would read as "measured, and it draws nothing".
+ */
+export function estimateTransientPeakW(build: Build): number | null {
+  const { gpu } = build;
+  if (!gpu) return null;
+  return Math.round(gpu.specs.tbpW * gpu.specs.transientMultiplier);
+}
+
+/**
  * Every spec field `estimateLoad` touches, transitively.
  *
  * Any rule that calls it **must spread this into its own `reads`**. AGENTS.md

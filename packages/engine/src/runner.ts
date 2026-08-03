@@ -141,6 +141,7 @@ export function evaluate(build: Build, rules: Rule[] = ALL_RULES): Finding[] {
       parts: result.parts,
       fixes: result.fixes ?? [],
       ...(downgradedFrom ? { downgradedFrom } : {}),
+      ...(result.measurement ? { measurement: result.measurement } : {}),
     });
   }
 

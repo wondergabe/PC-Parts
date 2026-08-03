@@ -73,6 +73,30 @@ export interface FieldRef {
   field: string;
 }
 
+/**
+ * A one-axis physical clearance, in whole millimetres.
+ *
+ * Carried structurally so a diagram can draw exactly what the predicate
+ * compared. The alternative — parsing the numbers back out of `detail` — makes
+ * the drawing disagree with the verdict the first time a message is reworded,
+ * and a diagram that contradicts the finding beside it is worse than none.
+ */
+export interface ClearanceMeasurement {
+  kind: "clearance";
+  /** The dimension of the part being fitted. */
+  actualMm: number;
+  /** The largest value that fits. */
+  limitMm: number;
+  /** `actualMm - limitMm`. Always positive: the rule only fires on an overrun. */
+  overrunMm: number;
+  /** Axis labels, so a renderer never has to infer them from the rule id. */
+  actualLabel: string;
+  limitLabel: string;
+}
+
+/** Structured operands behind a finding. A union, so other kinds can be added. */
+export type Measurement = ClearanceMeasurement;
+
 export interface Finding {
   ruleId: string;
   severity: Severity;
@@ -84,6 +108,8 @@ export interface Finding {
   fixes: Fix[];
   /** Set when confidence gating reduced the severity (PRD section 10.1). */
   downgradedFrom?: Severity;
+  /** The operands the predicate compared, where they are worth drawing. */
+  measurement?: Measurement;
 }
 
 /** What a rule returns when it fires. `null` means the check passed. */
@@ -92,6 +118,8 @@ export interface RuleResult {
   detail: string;
   parts: string[];
   fixes?: Fix[];
+  /** Present only where the comparison is a scalar worth drawing. */
+  measurement?: Measurement;
 }
 
 /**
