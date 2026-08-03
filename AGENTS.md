@@ -31,6 +31,14 @@ Rules:
 - **Never report a command's result you did not run.** Paste real output.
 - Vitest `-t` matches test *names*, not files. Use it to isolate; never rely on it to prove a suite passes.
 - If a command is not in this table and you need it, add it here in the same commit.
+- **A test you cannot watch fail is not a test.** A *guard* test asserts a
+  constraint rather than a behaviour, so it has no red state — it is green on
+  every commit it will ever see, including the one that breaks what it guards.
+  Verify one by **violating the constraint on purpose and watching it bite**,
+  then reverting. This applies to purity guards, bundle budgets, schema
+  conformance and `reads` audits. Where a plan says "run it to verify it fails"
+  for a guard test, the instruction is not satisfiable as written; do this
+  instead and record why.
 
 ---
 
@@ -98,7 +106,7 @@ Every spec field carries provenance: `VERIFIED` (human-confirmed against a manuf
 4. **`reads` must list every field the predicate actually touches.** An undeclared read bypasses gating entirely. This is the highest-severity class of bug in the engine because it fails silently and produces confident wrong answers.
 5. **A false blocker is worse than a missed warning.** When uncertain, warn. The user can override a warning; a wrong blocker teaches them the engine is unreliable, and they stop trusting the correct verdicts too.
 
-**Enforcement:** every rule has a test asserting its declared `reads` exactly matches the fields its predicate accesses. The P3 deploy gate asserts 100% of BLOCKER-relevant fields are `VERIFIED` across the catalog.
+**Enforcement:** every rule has a test asserting its declared `reads` exactly matches the fields its predicate accesses — **observed, not restated**. A test comparing `rule.reads` against a hand-written expectation map is two copies of the same belief, written by the same person at the same time, and it agrees with itself no matter what the code does. It cannot see a field reached through a helper, which is how every undeclared read found in P2 was introduced. Use the Proxy recorder in `@anvil/engine/testing`, which records what the predicate actually touches. The P3 deploy gate asserts 100% of BLOCKER-relevant fields are `VERIFIED` across the catalog.
 
 **Known open refinement:** gating currently ignores magnitude. A 370mm card in a 320mm case is impossible regardless of measurement uncertainty, yet downgrades to a warning if either field is `EXTRACTED`. Gating should eventually consider whether the violation exceeds plausible extraction error. Tracked, not yet designed. Do not implement ad hoc.
 
@@ -173,6 +181,19 @@ Before claiming a **plan** is complete:
 - [ ] Full gate green on a clean checkout, not just incrementally
 - [ ] Any spec corrections the plan discovered are written back into `docs/PRD.md`
 - [ ] No `any` in any exported signature
+
+**Plan code is a sketch, not a specification.**
+
+Executing P2 found roughly thirty defects in its own plan: schema drift in five
+places, undeclared transitive reads in four rules, lint-invalid idioms in every
+task, three tests that asserted nothing, and one case where the plan's test
+contradicted the plan's own implementation — following the test would have
+reinstated a deleted false blocker.
+
+So: compile and run plan snippets before trusting any of them, and never treat a
+plan's expected test count, severity, or field name as authoritative. When the
+plan and reality disagree, **reality wins, and the correction goes back into the
+plan file in the same commit** — otherwise the next reader re-derives it.
 
 **Reporting honestly:**
 

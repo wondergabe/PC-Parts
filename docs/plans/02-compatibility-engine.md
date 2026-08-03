@@ -4988,16 +4988,16 @@ git commit -m "test(engine): add golden corpus, property tests and bundle budget
 
 ## Definition of Done
 
-- [ ] All 12 tasks committed
-- [ ] Every rule has pass, fail, and exact-boundary tests
-- [ ] Golden corpus green: 50+ cases, zero false blockers on the 25 valid builds
-- [ ] Property tests green at 2000 runs
-- [ ] Every rule's declared `reads` matches its actual accesses, verified by proxy
-- [ ] Zero runtime dependencies, verified by test
-- [ ] No `Date.now()`, `Math.random()`, or I/O anywhere in the package
-- [ ] Bundle under 15KB gzipped, measured
-- [ ] `docs/interfaces.md` matches the exports
-- [ ] Spec corrections written back to `docs/PRD.md`
+- [x] All 12 tasks committed
+- [x] Every rule has pass, fail, and exact-boundary tests
+- [x] Golden corpus green: 50+ cases, zero false blockers on the 25 valid builds
+- [x] Property tests green at 2000 runs
+- [x] Every rule's declared `reads` matches its actual accesses, verified by proxy
+- [x] Zero runtime dependencies, verified by test
+- [x] No `Date.now()`, `Math.random()`, or I/O anywhere in the package
+- [x] Bundle under 15KB gzipped, measured
+- [x] `docs/interfaces.md` matches the exports
+- [x] Spec corrections written back to `docs/PRD.md`
 
 ---
 
