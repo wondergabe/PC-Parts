@@ -61,10 +61,10 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `RulePhase` | `"always" \| "on_complete"` | P2.1 | built | P2 rule files |
 | `COMPLETE_BUILD_CATEGORIES` | `CategoryId[]` — excludes `gpu`, which is conditionally optional | P2.1 | built | P2.3 |
 | `CategoryId` | **re-export only** — owned by P1.8, not redeclared here | P2.1 | built | P2 rules, P7, P8 |
-| `hasRequired` | `(build, CategoryId[]) => boolean` | P2.2 | planned | P2.3 |
-| `confidenceOf` | `(build, FieldRef) => Confidence` | P2.2 | planned | P2.3 |
-| `m2DriveCount`, `sataDeviceCount`, `bayCounts` | `(build) => number` / counts | P2.2 | planned | P2.8 |
-| `aCpu`…`aCooler`, `aBuild`, `unverify` | fixture factories | P2.2 | planned | **P7, P8 tests** |
+| `hasRequired` | `(build, CategoryId[]) => boolean` | P2.2 | built | P2.3 |
+| `confidenceOf` | `(build, FieldRef) => Confidence` | P2.2 | built | P2.3 |
+| `m2DriveCount`, `sataDeviceCount`, `bayCounts` | `(build) => number` / counts | P2.2 | built | P2.8 |
+| `aCpu`…`aCooler`, `aBuild`, `unverify` | fixture factories | P2.2 | built | **P7, P8 tests** |
 | `evaluate` | `(build, rules?) => Finding[]` | P2.3 | planned | **P7, P8, P9** |
 | `evaluateRule` | `(build, rule) => Finding[]` — use in rule tests; `evaluate(build, [rule])` is prohibited there | P2.3 | planned | P2 rule tests |
 | `ALL_RULES` | `Rule[]` | P2.3 | planned | P2.3 default arg |

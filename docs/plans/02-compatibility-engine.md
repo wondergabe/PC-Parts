@@ -374,7 +374,7 @@ git commit -m "feat(engine): add core types and purity guard tests"
 
 The fixtures are exported from the package, not confined to tests. P7's builder tests and P8's solver tests both need realistic build objects, and one shared factory set is what stops three subtly different notions of "a valid build" appearing across three plans.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `packages/engine/src/build.test.ts`:
 ```ts
@@ -460,14 +460,14 @@ describe("device counting", () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pnpm vitest run packages/engine/src/build.test.ts
 ```
 Expected: FAIL — `Failed to resolve import "./build.js"`.
 
-- [ ] **Step 3: Write the accessors**
+- [x] **Step 3: Write the accessors**
 
 `packages/engine/src/build.ts`:
 ```ts
@@ -545,7 +545,40 @@ export function bayCounts(build: Build): { small: number; large: number } {
 }
 ```
 
-- [ ] **Step 4: Write the fixtures**
+- [x] **Step 4: Write the fixtures**
+
+> **Correction, found while implementing. The snippet below is wrong in eight
+> places and must not be copied verbatim.** It was written against an assumed
+> schema; P1 built a different one. Measured against the real definitions:
+>
+> | Category | Drift |
+> |---|---|
+> | `cpu` | missing `supportedModuleClasses` (a **blocker** field) and `releaseNotes` |
+> | `gpu` | missing `connectorTypes`; `outputs` is a `textArray` of plain strings, not `{type, version, count}` objects |
+> | `motherboard` | invents `rearIo`; missing `cpuSupport` and `shippedBiosVersion`; the m2 child key is `slotKey`, not `key`; `supportedSpeedsMts` is a `textArray` of strings, not numbers |
+> | `memory` | invents `registered`; missing `moduleClass` (a **blocker** field) |
+> | `psu` | missing `connectorTypes`; `connectors` is a relation **array** of `{type, count}`, not a keyed object |
+> | `case` | invents `fanMounts`; missing `sidePanelClearanceMm`, `cagesBlockFrontRadiator`, `lightingConnector`, `frontPanelMaterial`; `radiatorSupport` is a relation **array** of `{position, sizes, maxThicknessMm}`, not an object keyed by position |
+>
+> Two of those are blocker fields, and two are relations modelled as the wrong
+> shape entirely — which would have propagated into every rule in Tasks 6–8 that
+> reads a radiator mount or a PSU connector.
+>
+> **The root cause is the `as Cpu` cast on each factory, and it must be removed.**
+> A cast makes any of the drift above compile silently. The implemented version
+> spells out every field and pins the generic — `verified<Cpu>("cpu", {…})` —
+> because that combination is what makes `pnpm typecheck` catch drift in *both*
+> directions. This was verified rather than assumed:
+>
+> - Deleting a required field → `TS2322: PartOf<{…}> is not assignable to PartOf<Cpu>` ✓
+> - Adding a field that does not exist → **not caught** with the generic inferred,
+>   because inference skips excess-property checking. With `verified<Cpu>` written
+>   explicitly the literal becomes contextually typed and it fails with
+>   `TS2353: 'inventedField' does not exist in type 'Cpu'` ✓
+>
+> That asymmetry is the whole reason this drift survived being written down. A
+> fixture set that only catches *missing* fields cannot catch an *invented* one,
+> and three of the six drifts above are invented fields.
 
 `packages/engine/src/testing/fixtures.ts`:
 ```ts
@@ -694,14 +727,14 @@ export function aBuild(overrides: Partial<Build> = {}): Build {
 
 `aBuild()` must return a build with **zero findings**. Every rule test in Tasks 5–9 works by breaking exactly one thing, so if the baseline is not clean the failures are meaningless. Task 3 Step 7 asserts this.
 
-- [ ] **Step 5: Run the test**
+- [x] **Step 5: Run the test**
 
 ```bash
 pnpm vitest run packages/engine/src/build.test.ts
 ```
 Expected: PASS, 9 tests.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/engine/src/build.ts packages/engine/src/build.test.ts packages/engine/src/testing
