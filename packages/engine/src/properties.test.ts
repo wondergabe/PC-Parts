@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { confidenceOf } from "./build";
 import { ALL_RULES } from "./rules/index";
 import { evaluate } from "./runner";
+import { CORPUS } from "./testing/corpus";
 import {
   aBuild,
   aCase,
@@ -14,6 +15,7 @@ import {
   aPsu,
   aStorage,
 } from "./testing/fixtures";
+import { declaredReads, recordReads } from "./testing/reads";
 import type { Build, Confidence, FieldRef, PartOf } from "./types";
 
 /**
@@ -243,7 +245,30 @@ describe("engine properties", () => {
  * added to the registry with no test file of its own.
  */
 describe("registry-wide reads audit", () => {
-  it("every rule is covered by a rule-file reads test", () => {
+  /**
+   * The real gate: every registered rule, observed against every corpus build.
+   *
+   * The per-file tests check each rule against its own case table, which means
+   * a rule added to the registry without a test file of its own is unchecked.
+   * This closes that hole — it needs no per-rule bookkeeping, so it cannot fall
+   * out of date, and it catches transitive reads through helpers because the
+   * Proxy records whatever the predicate actually touches.
+   */
+  it("no rule reads a field it has not declared, across the whole corpus", () => {
+    for (const rule of ALL_RULES) {
+      const declared = new Set(declaredReads(rule));
+      for (const testCase of CORPUS) {
+        for (const read of recordReads(rule, testCase.build)) {
+          expect(
+            declared.has(read),
+            `${rule.id} reads ${read} without declaring it (case: ${testCase.name})`,
+          ).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("every rule declares at least one read", () => {
     // A rule with no `reads` cannot be gated at all, which is the failure mode
     // AGENTS.md section 4 calls highest-severity.
     for (const rule of ALL_RULES) {

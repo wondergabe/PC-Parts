@@ -4998,3 +4998,53 @@ git commit -m "test(engine): add golden corpus, property tests and bundle budget
 - [ ] Bundle under 15KB gzipped, measured
 - [ ] `docs/interfaces.md` matches the exports
 - [ ] Spec corrections written back to `docs/PRD.md`
+
+---
+
+## Notes for P3 and P5 — data findings from executing this plan
+
+Building 51 rules against the P1 schema surfaced five things about the **data**
+that are cheaper to fix before P3 ingests 2,000 parts than after.
+
+**1. Provenance records confidence but not sourcing.** A field is `VERIFIED`
+with no record of *when* or *against what*. That makes verification
+unrepeatable: every catalog refresh is a full re-verification rather than a
+targeted one, and P3's own estimate is 15–20 days of human time. Add
+`verifiedAt` and `sourceUrl` to the per-field confidence record in P3's
+`part_field_confidence` model. This is a P3 schema decision, not a P1 spec
+field.
+
+**2. Anything a rule filters or counts must be a `relation`, never `json`.**
+Four times in this plan, code treated a relation array as a keyed object.
+Three failed to compile. The fourth — `psuHas` casting `psu.connectors` to
+`Record<string, number>` — compiled fine and would have returned `undefined`
+for every lookup at runtime, coalesced to zero, and fired every
+connector-counting rule on every build.
+
+`motherboard.internalHeaders` and `case.frontIo` are currently `json` and are
+already read field-by-field, with `Fix` constraints addressing them by dotted
+path. They are on the wrong side of this line. Converting them is a P1 schema
+change and belongs in a `spec/` branch before P3 seeds.
+
+**3. Numeric enums are stored as strings.** `case.radiatorSupport.sizes` and
+`motherboard.supportedSpeedsMts` are `textArray`, so every comparison needs
+`String()` or `Number()` at the call site. That caused two defects here. Either
+type them numerically or add a `numericArray` builder to P1's field kinds.
+
+**4. `reads` is a machine-readable verification priority list.** All 51 rules
+now declare every field they touch, so the set of fields that can produce a
+BLOCKER is derivable rather than guessed. P3 should feed that into the review
+queue and verify blocker-relevant fields on popular parts first — the
+prioritisation the plan index asks for already exists as a byproduct.
+
+**5. "Unknown" must be structurally distinct from zero at ingestion.**
+`sidePanelClearanceMm: null` correctly silences `GPU_POWER_CABLE_CLEARANCE`, and
+`shippedBiosVersion: null` correctly downgrades `CPU_BOARD_FIRMWARE_SUPPORT`.
+Nothing stops a scraper writing `0` where it means "not published" — which
+would turn a silent rule into a confident false warning. P4's adapter contract
+needs to make that impossible, not merely discouraged.
+
+**For P5:** the engine is domain-shaped but not PC-shaped. `Build`, `Rule`,
+`reads`, confidence gating, `supersededBy` and the layout composition pass are
+a constraint engine over provenance-tagged specs. Nothing in that structure
+assumes computer parts.

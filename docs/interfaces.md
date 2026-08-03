@@ -49,6 +49,11 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 
 ## `@anvil/engine` — owned by P2
 
+> Two entry points. `@anvil/engine` is the browser-shipped surface under a 15KB
+> gzipped budget; `@anvil/engine/testing` carries fixtures, the corpus and the
+> reads recorder. Keeping them separate is worth ~1.9KB — 13% of the budget —
+> and is enforced by `size.test.ts`.
+
 | Symbol | Signature | Task | Status | Consumed by |
 |---|---|---|---|---|
 | `Severity` | `"BLOCKER" \| "WARNING" \| "INFO" \| "OPTIMIZATION"` | P2.1 | built | P6, P7, P8 |
@@ -64,9 +69,9 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `hasRequired` | `(build, CategoryId[]) => boolean` | P2.2 | built | P2.3 |
 | `confidenceOf` | `(build, FieldRef) => Confidence` | P2.2 | built | P2.3 |
 | `m2DriveCount`, `sataDeviceCount`, `bayCounts` | `(build) => number` / counts | P2.2 | built | P2.8 |
-| `aCpu`…`aCooler`, `aBuild`, `unverify` | fixture factories | P2.2 | built | **P7, P8 tests** |
-| `recordReads`, `observedReads`, `declaredReads` | Proxy-based read introspection — observes which spec fields a predicate touches, including through helpers | P2.3 | built | P2 rule tests |
-| `CORPUS`, `CorpusCase` | 50-case golden corpus; exact-set assertions on BLOCKER and WARNING | P2.12 | built | P2.12, **P8** |
+| `aCpu`…`aCooler`, `aBuild`, `unverify` | fixture factories — imported from **`@anvil/engine/testing`**, not the package root | P2.2 | built | **P7, P8 tests** |
+| `recordReads`, `observedReads`, `declaredReads` | **`@anvil/engine/testing`** — Proxy-based read introspection — observes which spec fields a predicate touches, including through helpers | P2.3 | built | P2 rule tests |
+| `CORPUS`, `CorpusCase` | **`@anvil/engine/testing`** — 50-case golden corpus; exact-set assertions on BLOCKER and WARNING | P2.12 | built | P2.12, **P8** |
 | `evaluate` | `(build, rules?) => Finding[]` | P2.3 | built | **P7, P8, P9** |
 | `evaluateRule` | `(build, rule) => Finding[]` — use in rule tests; `evaluate(build, [rule])` is prohibited there | P2.3 | built | P2 rule tests |
 | `ALL_RULES` | `Rule[]` | P2.3 | built | P2.3 default arg |

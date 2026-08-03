@@ -9,9 +9,7 @@ export * from "./rules/index";
 export * from "./runner";
 export * from "./types";
 
-// Exported deliberately: P7's builder tests and P8's solver tests both need
-// realistic build objects, and one shared factory set is what stops three
-// subtly different notions of "a valid build" appearing across three plans.
-// They are pure data factories with no runtime imports, and consumers that do
-// not import them tree-shake them away — Task 12 measures whether that holds.
-export * from "./testing/fixtures";
+// Test fixtures, the golden corpus and the reads recorder are published from
+// "@anvil/engine/testing" instead of here. They are dev-only and cost ~1.9KB
+// gzipped — 13% of the browser budget — for something no runtime consumer
+// references.
