@@ -82,11 +82,11 @@ P9 AI Layer ───┤
 
 ### P2 — Compatibility Engine
 **File:** `02-compatibility-engine.md`
-**Delivers:** `packages/engine` — a pure, zero-dependency, isomorphic `evaluate(build, catalog) → Finding[]`. All 30 BLOCKER rules, 16 WARNING, 8 INFO, 5 OPTIMIZATION from PRD Appendix B, plus the power estimation model from §10.3.
+**Delivers:** `packages/engine` — a pure, zero-dependency, isomorphic `evaluate(build, catalog) → Finding[]`. The rules of PRD Appendix B — *prospectively* 30 BLOCKER, 16 WARNING, 8 INFO, 5 OPTIMIZATION; see **Delivered** below for what was actually built — plus the power estimation model from §10.3.
 **Why it can be built early:** it consumes typed part objects, not a database. It's built entirely against fixtures, so it needs no real catalog and no UI. This is the highest-value, lowest-dependency work in the project.
 **Key content:** the rule DSL (`id`/`severity`/`requires`/`reads`/`predicate`/`message`/`fixes`), confidence gating (PRD §10.1 — no BLOCKER on unverified fields), the 50-build golden corpus, boundary tests on every clearance rule (160mm cooler in a 160mm case passes; 161mm fails), property-based crash tests.
 **Exit:** Every rule has pass/fail/boundary tests. Golden corpus green. Zero runtime dependencies verified by an automated check. Bundle size under 15KB gzipped.
-**Delivered:** 56 rules (28 BLOCKER, 15 WARNING, 10 INFO, 3 OPTIMIZATION), 532 tests, bundle 12,740 bytes gzipped. Adds `CASE_LAYOUT_FEASIBILITY` — the composition pass no single-constraint rule can replace.
+**Delivered:** 56 rules (28 BLOCKER, 15 WARNING, 10 INFO, 3 OPTIMIZATION) — counted from `ALL_RULES`, 2026-08-03 — 532 tests across 28 files, bundle 12,740 bytes gzipped against a 15,360 budget. Adds `CASE_LAYOUT_FEASIBILITY` — the composition pass no single-constraint rule can replace.
 **Estimate:** 8–12 days
 
 ---
@@ -111,7 +111,8 @@ P9 AI Layer ───┤
 ---
 
 ### P5 — Design System
-**File:** `05-design-system.md`
+**File:** [`05-design-system.md`](05-design-system.md) ✅ *written and adversarially reviewed 2026-08-03*
+**Blocked on three prerequisites** outside P5's ownership, found by that review: PRD §15.2's exact token values (the spec named severity colours by word, with no hex anywhere in the repo), `Finding.measurement` and `estimateTransientPeakW` in `@anvil/engine`, and the `Facet` row in `docs/interfaces.md`. None of P5 starts until all three merge.
 **Delivers:** `packages/ui` — tokens (PRD §15.2), theming with a real light mode, primitives on shadcn/ui, the motion utilities implementing every spec in §15.3, and the two density modes.
 **Also delivers `apps/web`** — the Next.js application itself is scaffolded here, because the design system needs a real route-based gallery to be reviewed in. P1 declares `apps/*` in the workspace but creates nothing under it.
 **Why it's independent:** it needs no data. Built and reviewed in isolation.
@@ -184,12 +185,18 @@ downstream of them was started, which is deliberate: P3 through P8 all assume a
 catalog exists, and **P0 has not run.** It remains the only plan that can return
 STOP, and its answer sets P3's duration and therefore the whole schedule.
 
-**Plans written:** P0, P1, P2. **P3–P11 are not yet written.** P5 is the only
-other plan that needs no data, so it is the natural next build — but it cannot
-be planned until PRD §21 decision 2 (visual direction) is settled, because the
-design system is downstream of it and typography cannot be changed cheaply once
-P5 ships. See [`docs/experience.md`](../experience.md) §15 for a competing
-proposal against PRD §15.
+**Plans written:** P0, P1, P2, P5. **P3, P4 and P6–P11 are not yet written.**
+PRD §21 decision 2 (visual direction) was **settled on 2026-08-03** in favour of
+the dimensioned-drawing direction in [`docs/experience.md`](../experience.md)
+§15, which unblocked P5 — it could not be planned while typography was open,
+because that cannot be changed cheaply once the design system ships.
+
+P5 is the next build: it needs no data, so it runs regardless of what P0 returns.
+Its plan was reviewed on 2026-08-03 before Task 1 and found roughly forty
+defects, twelve BLOCKER-class — including three separate ways `pnpm typecheck`
+and `pnpm test` would have reported green while inspecting none of P5's `.tsx`.
+Three corrections belong to other plans and are in flight as their own PRs; P5
+Task 1 does not start until they land.
 
 ## Known gaps in this decomposition
 
