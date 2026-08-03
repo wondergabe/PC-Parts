@@ -792,7 +792,7 @@ docs/
 
 ## 15. Design System & Motion Specification
 
-> **This section encodes a recommended direction.** The aesthetic question was not answered during discovery, so what follows is a defensible default, not a locked decision. See §21.
+> **Decided 2026-08-03** (§21 decision 2). This section was previously a recommendation; the visual direction is now settled as the dimensioned-drawing interpretation of "Technical Instrument" described in [`experience.md`](experience.md) §15. §15.2 below carries exact, binding values. §15.1, §15.3 and §15.4 are unchanged and were always binding.
 
 ### 15.1 Direction: "Technical Instrument"
 
@@ -809,14 +809,52 @@ Concretely:
 
 | Token group | Specification |
 |---|---|
-| Type | UI: Inter or Geist. Numeric/data: a tabular monospace (JetBrains Mono, Geist Mono). Scale: 12/13/14/16/20/24/32/48 |
-| Color | Neutral ramp 0–1000. Accent: single hue, used for interactive affordances only. Semantic: `blocker` red, `warning` amber, `info` blue, `optimization` violet, `success` green |
+| Type | Display: **Archivo**. Body/UI: **IBM Plex Sans**. Numeric/data: **IBM Plex Mono**, tabular figures, everywhere a number appears. All open-licence and self-hosted — no third-party font CDN, as required by the CSP rule in §16.4. Scale: 12/13/14/16/20/24/32/48 |
+| Color | Five neutral tokens plus one accent, and five semantic severity colors. **All are per-theme**; exact values below |
 | Spacing | 4px base, 4/8/12/16/24/32/48/64 |
 | Radius | 6px default, 10px cards, 2px badges |
 | Elevation | 3 levels, expressed as border + subtle shadow, not shadow alone |
-| Density | Two modes: comfortable (default, Fiona) and compact (Eli). Persisted per user |
+| Density | Two modes: comfortable (default, Fiona) and compact (Eli). Persisted per user. Density changes **spacing only** — never font size |
 
-**Accessibility constraint on the palette:** every semantic color must pass 4.5:1 against its surface in both themes, and severity must never be conveyed by color alone — every severity carries a distinct icon and text label.
+**Typography supersedes the earlier "Inter or Geist / JetBrains Mono or Geist Mono" recommendation.** Plex has equivalent legibility with an origin in exactly this kind of document, and the choice cannot be made cheaply once the design system ships.
+
+#### Neutral tokens and the accent
+
+| Token | Dark | Light | Role |
+|---|---|---|---|
+| `substrate` | `#0E1113` | `#F2F0EA` | Page ground. Near-black with a faint green cast; light is datasheet paper, not white |
+| `board` | `#171B1D` | `#FFFFFF` | Raised surfaces: cards, panels, table headers |
+| `silkscreen` | `#E8E6E0` | `#14181A` | Primary text |
+| `etch` | `#8A9295` | `#5A6265` | Secondary text, rules, dimension lines |
+| `pad` | `#C9A227` | `#86690E` | **The only accent.** Interactive affordances exclusively — links, focus, active state. Never decorative |
+
+#### Severity colors
+
+Severity values are **theme-specific and must be**. No single shade can satisfy the 4.5:1 requirement in both themes: clearing it against dark `board` requires relative luminance ≥ 0.22246, and against light `substrate` requires ≤ 0.15475. Those ranges do not overlap, so a shared value is arithmetically impossible, not merely undesirable.
+
+| Token | Dark | vs `substrate` / `board` | Light | vs `substrate` / `board` |
+|---|---|---|---|---|
+| `blocker` | `#FF7B72` | 7.51 / 6.88 | `#B3261E` | 5.74 / 6.54 |
+| `warning` | `#F0913A` | 7.96 / 7.28 | `#8F4A08` | 5.85 / 6.66 |
+| `info` | `#79B8FF` | 9.13 / 8.35 | `#1B4FBF` | 6.32 / 7.20 |
+| `optimization` | `#C0A9F5` | 9.24 / 8.45 | `#6A35C4` | 6.31 / 7.19 |
+| `success` | `#5FD68A` | 10.35 / 9.47 | `#1E6B37` | 5.73 / 6.54 |
+
+Ratios are WCAG 2.1 relative-luminance contrast, measured 2026-08-03. They are recorded so a later edit that breaks one is visible in the diff.
+
+**`warning` is orange rather than amber, deliberately.** A conventional amber sits about 11° from the gold accent in OKLCH hue, which is not a distinguishable difference — the accent would read as a warning, the exact failure the single-accent rule exists to prevent. Pulling it to orange gives 31° (dark) and 33° (light) of separation. This also moves it toward `blocker` red, leaving it roughly equidistant between the two; there is no arrangement of a gold accent that clears both generously. The residual risk is carried by the icon-and-label rule below, not by hue.
+
+#### Accessibility constraints on the palette
+
+These are requirements, not targets. **If an assertion fails, the color changes — never the threshold.**
+
+1. Body text (`silkscreen`) and secondary text (`etch`) pass **4.5:1** against **both** `substrate` and `board`, in both themes. Asserting against `substrate` alone is insufficient: `board` is the harder surface in dark, and it is where cards, panels and table headers put most secondary text.
+2. Every severity color passes **4.5:1** against **both** `substrate` and `board` in its own theme.
+3. `pad` passes **4.5:1** against both surfaces. It is a link color, and links are text. The **3:1** figure in §16.2 is the separate minimum for non-text focus indicators.
+4. `pad` maintains **≥25° OKLCH hue separation** from every severity color, in both themes. The accent must never be mistaken for a verdict.
+5. Severity is **never conveyed by color alone** — every severity carries a distinct icon and a text label.
+
+Contrast is asserted over role-specific foreground/background pairs, never over every pair of tokens: `board` on `substrate` is 1.09:1 in dark and 1.14:1 in light *by design*, being adjacent surfaces, so a whole-matrix assertion fails on its first intentional pair.
 
 ### 15.3 Motion specification
 
