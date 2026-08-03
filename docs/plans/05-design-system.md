@@ -354,6 +354,17 @@ The design system is not reviewable as a test suite. This is the route where a h
 - [ ] **`@anvil/ui` package bundle budget**, measured and asserted the way P2 measures its own.
 - [ ] **The `/builder` route budget belongs to P7, not here.** PRD §16.1's 250KB figure is for the builder route, which P5 never creates. The gallery deliberately imports every component and is not a valid proxy for it. P7 measures the real route's client chunks after `next build`.
 - [ ] **Every guard in this task needs a recorded red-state procedure** — the deliberate violation and its exact expected error. Per AGENTS.md §1 a guard is green on every commit it will ever see, so "watch it fail" is not satisfiable as written and adding it after the fact proves nothing.
+
+- [ ] **Add the browser suite to `.github/workflows/ci.yml`, as a second job**
+
+**Nothing above this line runs in CI otherwise, and that is the trap.** `.github/workflows/ci.yml` runs `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm test` is Vitest over `**/src/**/*.test.ts`; Playwright specs live in `apps/web/e2e/` and are not Vitest specs. So every assertion this plan moved into the browser — axe, focus contrast, the font network log, first-paint theme, sub-pixel SVG legibility, column alignment — would run **nowhere** on a pull request while CI reported green.
+
+The job needs `pnpm exec playwright install --with-deps chromium`, a production `next build`, then `pnpm --filter @anvil/web e2e`. Keep it a separate job from `check`, so a browser flake is distinguishable from a unit failure.
+
+> **This is a defect the plan's own rewrite introduced.** The first review found that CI ran neither of Task 12's gates; the rewrite then moved *more* work into the browser without giving that work anywhere to run. Recorded rather than quietly patched, because the lesson generalises: moving an assertion to a better tool is only half the change, and the half that gets forgotten is the one that makes it run.
+
+- [ ] **`pnpm lint && pnpm typecheck && pnpm test` is no longer the whole gate for this package.** Say so in AGENTS.md §1 in the same commit: the browser suite is a separate command, and "full gate green" does not imply it ran.
+
 - [ ] Full six-step cycle and one commit.
 
 ---
@@ -375,6 +386,7 @@ Each item names the test or command that proves it. An item that cannot be mecha
 - [ ] `packages/ui` imports nothing server-only — guard verified by deliberate violation
 - [ ] Zero external font requests — Playwright network assertion
 - [ ] axe over `/gallery` reports zero violations — `@axe-core/playwright`
+- [ ] **The browser suite runs in CI** — a second job in `.github/workflows/ci.yml`, observed passing on a pull request. Every Playwright assertion in this plan is worthless if nothing runs it
 - [ ] Gallery covers every entry in `PRIMITIVES` — coverage test
 - [ ] `@anvil/ui` bundle measured against its stated budget
 - [ ] No `any` in any exported signature
@@ -407,6 +419,8 @@ The draft was reviewed before Task 1, as it instructed. Roughly forty defects; t
 **Three prerequisites were outside P5's ownership** — PRD §15.2 values, `Finding.measurement` and `estimateTransientPeakW`, and the `Facet` registry row.
 
 **Tasks 8, 11 and 12 had no TDD cycle or commit step**, and fonts, `components.json` and Tailwind 4 `@theme inline` wiring had a DoD line but no owning task.
+
+**Found in the rewrite itself, after it was committed:** the rewrite moved axe, focus contrast, the font network log, first-paint theme and SVG legibility into Playwright — and Playwright specs run in neither `pnpm test` nor CI. The corrected plan's most important accessibility assertions would have executed nowhere while the gate reported green. Task 12 now adds a browser job to `.github/workflows/ci.yml`, and the DoD requires it observed passing. Moving an assertion to a better tool is only half the change.
 
 ---
 
