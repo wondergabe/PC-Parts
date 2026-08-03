@@ -195,17 +195,26 @@ Expected: FAIL on "finds source files to check" — only `index.ts` exists and t
 - [ ] **Step 4: Write the core types**
 
 `packages/engine/src/types.ts`:
+> **Correction, found while implementing.** This snippet originally declared its
+> own `CategoryId` union. `docs/interfaces.md` assigns that symbol to **P1.8**,
+> and AGENTS.md §6 says the owner defines it and everyone else imports — so the
+> engine re-exports P1's rather than forking a second copy.
+>
+> P1's version was too loose to import as-is: `CATEGORIES` was annotated
+> `Record<string, CategoryDef>`, which widened `keyof typeof CATEGORIES` to
+> plain `string`. Fixed at the owner (`satisfies` instead of an annotation), not
+> worked around here. See the `fix(schema)` commit preceding this task.
+
 ```ts
 import type {
-  Cooler, Cpu, Gpu, Memory, Motherboard, PcCase, Psu, Storage,
+  CategoryId, Cooler, Cpu, Gpu, Memory, Motherboard, PcCase, Psu, Storage,
 } from "@anvil/schema";
 
 export type Severity = "BLOCKER" | "WARNING" | "INFO" | "OPTIMIZATION";
 export type Confidence = "VERIFIED" | "EXTRACTED" | "INFERRED";
 
-export type CategoryId =
-  | "cpu" | "cooler" | "motherboard" | "memory"
-  | "storage" | "gpu" | "psu" | "case";
+/** Re-exported from `@anvil/schema`, which owns it (P1.8). */
+export type { CategoryId };
 
 /** One selected part, with per-field provenance for confidence gating. */
 export interface PartOf<S> {

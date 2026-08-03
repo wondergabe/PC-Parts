@@ -1,4 +1,4 @@
-import { CATEGORIES, blockerFields, toSnakeCase } from "@anvil/schema";
+import { CATEGORIES, type CategoryDef, blockerFields, toSnakeCase } from "@anvil/schema";
 import { getTableColumns, getTableName } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { CHILD_TABLES, SPEC_TABLES } from "./schema";
@@ -21,7 +21,8 @@ describe("SPEC_TABLES", () => {
   });
 
   it("gives every scalar blocker field a column named in snake_case", () => {
-    for (const [id, category] of Object.entries(CATEGORIES)) {
+    for (const [id, definition] of Object.entries(CATEGORIES)) {
+      const category: CategoryDef = definition;
       const columns = getTableColumns(specTable(id));
       for (const field of blockerFields(category)) {
         // Relation blocker fields live in child tables, not this one.

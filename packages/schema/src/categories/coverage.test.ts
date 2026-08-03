@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { blockerFields } from "../category";
+import { type CategoryDef, blockerFields } from "../category";
 import { toSnakeCase } from "../naming";
-import { CATEGORIES } from "./index";
+import { CATEGORIES, type CategoryId } from "./index";
 
 /**
  * Every field marked B in PRD Appendix A, as executable data.
@@ -11,7 +11,7 @@ import { CATEGORIES } from "./index";
  * verified across the whole catalog. A missing one silently degrades a
  * blocker to a warning.
  */
-const REQUIRED_BLOCKER_FIELDS: Record<string, string[]> = {
+const REQUIRED_BLOCKER_FIELDS: Record<CategoryId, string[]> = {
   cpu: [
     "socket",
     "ppt_w",
@@ -93,10 +93,13 @@ describe("category coverage", () => {
     ]);
   });
 
-  for (const [categoryId, required] of Object.entries(REQUIRED_BLOCKER_FIELDS)) {
+  // Typed as CategoryId rather than string, so adding a ninth category fails to
+  // compile until its blocker fields are listed here rather than silently
+  // skipping the coverage assertion.
+  for (const categoryId of Object.keys(REQUIRED_BLOCKER_FIELDS) as CategoryId[]) {
     it(`declares every PRD Appendix A blocker field for ${categoryId}`, () => {
-      const category = CATEGORIES[categoryId];
-      if (category === undefined) throw new Error(`category ${categoryId} is not defined`);
+      const required = REQUIRED_BLOCKER_FIELDS[categoryId];
+      const category: CategoryDef = CATEGORIES[categoryId];
       const declared = blockerFields(category).map(toSnakeCase);
       for (const field of required) {
         expect(declared, `${categoryId}.${field} must be declared blocker: true`).toContain(field);
@@ -124,7 +127,7 @@ describe("category coverage", () => {
   });
 
   it("uses relation() rather than json() for the structures the rules query", () => {
-    const mustBeRelations: [string, string][] = [
+    const mustBeRelations: [CategoryId, string][] = [
       ["motherboard", "m2Slots"],
       ["motherboard", "pcieSlots"],
       ["motherboard", "cpuSupport"],
@@ -133,7 +136,8 @@ describe("category coverage", () => {
       ["case", "radiatorSupport"],
     ];
     for (const [categoryId, fieldName] of mustBeRelations) {
-      const field = CATEGORIES[categoryId]?.fields[fieldName];
+      const category: CategoryDef = CATEGORIES[categoryId];
+      const field = category.fields[fieldName];
       expect(field?.kind, `${categoryId}.${fieldName} must be a relation, not json`).toBe(
         "relation",
       );

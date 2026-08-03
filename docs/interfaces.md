@@ -34,10 +34,12 @@ Status: `planned` = specified but not yet built · `built` = implemented and tes
 | `cpu`, `gpu`, `motherboard`, `memory`, `storage`, `psu`, `pcCase`, `cooler` | `CategoryDef` instances | P1.8 | built | P2, P3, P6, P8 |
 | `Cpu`, `Gpu`, `Motherboard`, `Memory`, `Storage`, `Psu`, `PcCase`, `Cooler` | row types | P1.8 | built | **P2** |
 | `SOCKETS`, `FORM_FACTORS`, `PSU_FORM_FACTORS`, … | `as const` value arrays | P1.8 | built | P2 predicates, P3 extraction prompts |
-| `CATEGORIES` | `Record<string, CategoryDef>` | P1.8 | built | P2, P3, P6 |
-| `CategoryId` | `keyof typeof CATEGORIES` | P1.8 | built | P2 |
+| `CATEGORIES` | `{ cpu, gpu, motherboard, memory, storage, psu, case, cooler }` — `satisfies Record<string, CategoryDef>` | P1.8 | built | P2, P3, P6 |
+| `CategoryId` | `"cpu" \| "gpu" \| "motherboard" \| "memory" \| "storage" \| "psu" \| "case" \| "cooler"` | P1.8 | built | P2 |
 
 > `pcCase` is exported under that name because `case` is a reserved word. Its `id` is `"case"`.
+
+> **`CATEGORIES` must keep `satisfies`, not an annotation.** `CategoryId` is `keyof typeof CATEGORIES`. Annotating the const `Record<string, CategoryDef>` widens that key type to `string`, so `CategoryId` silently accepts any string and every consumer keyed off it — P2's `Build` slots and `FieldRef`, `SPEC_TABLES`, P3's extraction map — loses exhaustiveness checking while still looking typed. Enforced by `packages/schema/src/categories/category-id.test.ts`, which is type-level and therefore only caught by `pnpm typecheck`.
 
 ## `@anvil/db` — owned by P3 (schema assembly in P1)
 
