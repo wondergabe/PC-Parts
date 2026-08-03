@@ -2,6 +2,7 @@ import type { Motherboard } from "@anvil/schema";
 import { describe, expect, it } from "vitest";
 import { evaluateRule } from "../runner";
 import { aBuild, aCase, aCooler, aMotherboard, aStorage } from "../testing/fixtures";
+import { declaredReads, observedReads } from "../testing/reads";
 import type { Build, Rule } from "../types";
 import { STORAGE_RULES } from "./storage";
 
@@ -188,6 +189,23 @@ const CASES: { rule: string; name: string; build: Build; fires: boolean }[] = [
 
   // ARGB_HEADER_SHORTAGE
   { rule: "ARGB_HEADER_SHORTAGE", name: "no RGB parts", build: aBuild(), fires: false },
+  {
+    rule: "ARGB_HEADER_SHORTAGE",
+    name: "an AIO's lighting fits the three headers",
+    build: aBuild({ cooler: aCooler({ type: "aio", radiatorSizeMm: 360, fanCount: 3 }) }),
+    fires: false,
+  },
+  {
+    rule: "ARGB_HEADER_SHORTAGE",
+    name: "an AIO on a board with no ARGB headers",
+    build: aBuild({
+      cooler: aCooler({ type: "aio", radiatorSizeMm: 360, fanCount: 3 }),
+      motherboard: aMotherboard({
+        internalHeaders: { usb2: 2, usb3: 2, usbCFront: 1, fan: 6, argb: 0, rgb: 1 },
+      }),
+    }),
+    fires: true,
+  },
 
   // M2_HEATSINK_CLEARANCE
   { rule: "M2_HEATSINK_CLEARANCE", name: "bare drive", build: aBuild(), fires: false },
@@ -289,36 +307,31 @@ describe("M.2 slot assignment", () => {
 });
 
 /** AGENTS.md section 4 invariant 4. See platform.test.ts for the rationale. */
+/**
+ * AGENTS.md section 4 invariant 4, enforced by observing the predicate rather
+ * than by restating its declaration. See `testing/reads.ts` for why a
+ * hand-written expectation map is not a mechanism.
+ */
 describe("declared reads", () => {
-  const EXPECTED: Record<string, string[]> = {
-    // slotAccepts reads the drive's interface to derive its protocol (A15),
-    // so interface is a read of every rule that assigns slots.
-    M2_FORM_FACTOR: ["motherboard.m2Slots", "storage.formFactor", "storage.interface"],
-    M2_SLOT_COUNT: ["motherboard.m2Slots", "storage.formFactor"],
-    SATA_PORT_COUNT: ["motherboard.sataPorts", "storage.interface"],
-    DRIVE_BAY_COUNT: ["case.bays25", "case.bays35", "storage.formFactor"],
-    M2_DISABLES_SATA: ["motherboard.m2Slots", "storage.formFactor", "storage.interface"],
-    M2_REDUCES_GPU_LANES: ["motherboard.m2Slots", "storage.formFactor", "storage.interface"],
-    M2_HEATSINK_CLEARANCE: [
-      "storage.formFactor",
-      "storage.heatsinkHeightMm",
-      "storage.heatsinkIncluded",
-    ],
-    USB_C_HEADER_MISSING: ["case.frontIo", "motherboard.internalHeaders"],
-    FAN_HEADER_SHORTAGE: ["case.includedFans", "cooler.fanCount", "motherboard.internalHeaders"],
-    ARGB_HEADER_SHORTAGE: ["cooler.fanCount", "cooler.type", "motherboard.internalHeaders"],
-  };
+  for (const rule of STORAGE_RULES) {
+    const builds = CASES.filter((c) => c.rule === rule.id).map((c) => c.build);
 
-  for (const [id, expected] of Object.entries(EXPECTED)) {
-    it(`${id} declares exactly the fields it reads`, () => {
-      const actual = byId(id)
-        .reads.map((r) => `${r.category}.${r.field}`)
-        .sort();
-      expect(actual).toEqual(expected);
+    it(`${rule.id} declares every field its predicate reads`, () => {
+      const declared = declaredReads(rule);
+      for (const read of observedReads(rule, builds)) {
+        expect(declared, `${rule.id} reads ${read} without declaring it`).toContain(read);
+      }
+    });
+
+    it(`${rule.id} declares nothing its predicate never reads`, () => {
+      const observed = new Set(observedReads(rule, builds));
+      const unread = declaredReads(rule).filter((field) => !observed.has(field));
+      expect(unread, `${rule.id} declares fields it never reads`).toEqual([]);
     });
   }
 
-  it("has an expectation for every registered rule", () => {
-    expect(Object.keys(EXPECTED).sort()).toEqual(STORAGE_RULES.map((r) => r.id).sort());
+  it("exercises every registered rule", () => {
+    const covered = new Set(CASES.map((c) => c.rule));
+    expect([...covered].sort()).toEqual(STORAGE_RULES.map((r) => r.id).sort());
   });
 });

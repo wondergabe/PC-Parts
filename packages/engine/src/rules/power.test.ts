@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LOAD_ESTIMATE_READS } from "../power";
 import { evaluateRule } from "../runner";
 import { aBuild, aGpu, aMotherboard, aPsu, aStorage } from "../testing/fixtures";
+import { declaredReads, observedReads } from "../testing/reads";
 import type { Build, Rule } from "../types";
 import { POWER_RULES } from "./power";
 
@@ -219,63 +220,31 @@ describe("power rule quality", () => {
 });
 
 /**
- * AGENTS.md section 4 invariant 4, and this is the task where it bites hardest.
- *
- * Four of these rules call `estimateLoad`, which reads ten fields across six
- * categories. The plan declared three of them. An undeclared read bypasses
- * confidence gating entirely: the rule keeps emitting BLOCKER on data the gate
- * never checked, and nothing looks wrong — which is exactly why a transitive
- * read set hidden behind a helper call is the easiest way to introduce one.
+ * AGENTS.md section 4 invariant 4, enforced by observing the predicate rather
+ * than by restating its declaration. See `testing/reads.ts` for why a
+ * hand-written expectation map is not a mechanism.
  */
 describe("declared reads", () => {
-  const loadReads = LOAD_ESTIMATE_READS.map((r) => `${r.category}.${r.field}`);
+  for (const rule of POWER_RULES) {
+    const builds = CASES.filter((c) => c.rule === rule.id).map((c) => c.build);
 
-  const EXPECTED: Record<string, string[]> = {
-    PSU_WATTAGE_MIN: ["psu.wattage", ...loadReads],
-    PSU_HEADROOM_LOW: ["psu.wattage", ...loadReads],
-    PSU_OVERSIZED: ["psu.wattage", ...loadReads],
-    PSU_EPS_CONNECTORS: ["motherboard.epsConnectorsRequired", "psu.connectors"],
-    PSU_PCIE_CONNECTORS: ["gpu.powerConnectors", "psu.connectors"],
-    PSU_12VHPWR_NATIVE: ["gpu.powerConnectors", "psu.connectors"],
-    PSU_SATA_CONNECTORS: ["psu.connectors", "storage.interface"],
-    PSU_TRANSIENT_RISK: [
-      "gpu.tbpW",
-      "gpu.transientMultiplier",
-      "psu.atxVersion",
-      "psu.wattage",
-      ...loadReads,
-    ],
-  };
+    it(`${rule.id} declares every field its predicate reads`, () => {
+      const declared = declaredReads(rule);
+      for (const read of observedReads(rule, builds)) {
+        expect(declared, `${rule.id} reads ${read} without declaring it`).toContain(read);
+      }
+    });
 
-  for (const [id, expected] of Object.entries(EXPECTED)) {
-    it(`${id} declares exactly the fields it reads`, () => {
-      const actual = byId(id)
-        .reads.map((r) => `${r.category}.${r.field}`)
-        .sort();
-      expect(actual).toEqual([...new Set(expected)].sort());
+    it(`${rule.id} declares nothing its predicate never reads`, () => {
+      const observed = new Set(observedReads(rule, builds));
+      const unread = declaredReads(rule).filter((field) => !observed.has(field));
+      expect(unread, `${rule.id} declares fields it never reads`).toEqual([]);
     });
   }
 
-  it("has an expectation for every registered rule", () => {
-    expect(Object.keys(EXPECTED).sort()).toEqual(POWER_RULES.map((r) => r.id).sort());
-  });
-
-  // If estimateLoad grows a field, every rule calling it must gain that read.
-  // Pinning the helper's own set is what makes that a compile-and-test failure
-  // rather than a silent gating hole.
-  it("pins the field set estimateLoad actually touches", () => {
-    expect(loadReads.slice().sort()).toEqual([
-      "case.includedFans",
-      "cooler.fanCount",
-      "cooler.type",
-      "cpu.pptW",
-      "gpu.recommendedPsuW",
-      "gpu.tbpW",
-      "memory.moduleCount",
-      "motherboard.chipset",
-      "storage.formFactor",
-      "storage.interface",
-    ]);
+  it("exercises every registered rule", () => {
+    const covered = new Set(CASES.map((c) => c.rule));
+    expect([...covered].sort()).toEqual(POWER_RULES.map((r) => r.id).sort());
   });
 });
 

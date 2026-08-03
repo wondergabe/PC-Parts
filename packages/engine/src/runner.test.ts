@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALL_RULES } from "./rules/index";
 import { evaluate, evaluateRule } from "./runner";
 import { aBuild, unverify } from "./testing/fixtures";
-import type { Rule } from "./types";
+import type { Build, PartOf, Rule } from "./types";
 
 const alwaysFails = (id: string, severity: Rule["severity"]): Rule => ({
   id,
@@ -78,6 +78,104 @@ describe("evaluate", () => {
   it("is deterministic", () => {
     const build = aBuild();
     expect(evaluate(build)).toEqual(evaluate(build));
+  });
+});
+
+/**
+ * Confidence gating must reflect *data quality*, not slot occupancy.
+ *
+ * `confidenceOf` returns INFERRED for an absent part — the conservative default
+ * and correct in isolation. But an absent category contributes nothing to a
+ * predicate, so its provenance is irrelevant, and treating it as unverified
+ * suppressed blocking verdicts for the entire time a user is choosing parts.
+ * The builder re-evaluates on every mutation (PRD section 9.2 R1), so that is
+ * precisely the window where an undersized PSU matters most.
+ *
+ * The fixture builds cannot catch this, because `aBuild()` is always complete.
+ */
+describe("gating and absent parts", () => {
+  const psuRule: Rule = {
+    id: "NEEDS_EVERY_CATEGORY",
+    severity: "BLOCKER",
+    requires: ["psu"],
+    reads: [
+      { category: "psu", field: "wattage" },
+      { category: "cpu", field: "pptW" },
+      { category: "cooler", field: "fanCount" },
+      { category: "case", field: "includedFans" },
+    ],
+    evaluate: () => ({ title: "t", detail: "d", parts: [] }),
+  };
+
+  it("still blocks on a partial build when every present part is verified", () => {
+    const full = aBuild();
+    const partial: Build = { psu: full.psu, memory: [], storage: [] };
+    const [finding] = evaluate(partial, [psuRule]);
+    expect(finding?.severity).toBe("BLOCKER");
+    expect(finding?.downgradedFrom).toBeUndefined();
+  });
+
+  it("still downgrades when a present part's field is unverified", () => {
+    const build = aBuild();
+    build.psu = unverify(build.psu as NonNullable<typeof build.psu>, "wattage");
+    const partial: Build = { psu: build.psu, memory: [], storage: [] };
+    expect(evaluate(partial, [psuRule])[0]?.severity).toBe("WARNING");
+  });
+});
+
+/**
+ * AGENTS.md section 4 invariant 2: INFERRED data may never produce anything
+ * above INFO. Gating was a single boolean — BLOCKER downgrades to WARNING when
+ * anything is below VERIFIED — which collapsed the three-level confidence model
+ * to two and let a WARNING stand on purely inferred data.
+ */
+describe("inferred data ceiling", () => {
+  const infer = <S extends object>(part: PartOf<S>, field: keyof S & string): PartOf<S> => ({
+    ...part,
+    confidence: { ...part.confidence, [field]: "INFERRED" },
+  });
+
+  const rule = (severity: Rule["severity"]): Rule => ({
+    id: "READS_CPU_SOCKET",
+    severity,
+    requires: ["cpu"],
+    reads: [{ category: "cpu", field: "socket" }],
+    evaluate: () => ({ title: "t", detail: "d", parts: [] }),
+  });
+
+  function withInferredSocket(): Build {
+    const build = aBuild();
+    build.cpu = infer(build.cpu as NonNullable<typeof build.cpu>, "socket");
+    return build;
+  }
+
+  it("caps a BLOCKER at INFO, not WARNING", () => {
+    const [finding] = evaluate(withInferredSocket(), [rule("BLOCKER")]);
+    expect(finding?.severity).toBe("INFO");
+    expect(finding?.downgradedFrom).toBe("BLOCKER");
+  });
+
+  it("caps a WARNING at INFO", () => {
+    const [finding] = evaluate(withInferredSocket(), [rule("WARNING")]);
+    expect(finding?.severity).toBe("INFO");
+    expect(finding?.downgradedFrom).toBe("WARNING");
+  });
+
+  it("leaves INFO alone", () => {
+    const [finding] = evaluate(withInferredSocket(), [rule("INFO")]);
+    expect(finding?.severity).toBe("INFO");
+    expect(finding?.downgradedFrom).toBeUndefined();
+  });
+
+  it("leaves OPTIMIZATION alone — it is advisory, not an escalation of INFO", () => {
+    const [finding] = evaluate(withInferredSocket(), [rule("OPTIMIZATION")]);
+    expect(finding?.severity).toBe("OPTIMIZATION");
+    expect(finding?.downgradedFrom).toBeUndefined();
+  });
+
+  it("explains the downgrade in the detail", () => {
+    const [finding] = evaluate(withInferredSocket(), [rule("BLOCKER")]);
+    expect(finding?.detail).toContain("could not confirm");
   });
 });
 

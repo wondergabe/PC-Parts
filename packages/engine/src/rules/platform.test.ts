@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { evaluateRule } from "../runner";
 import { aBuild, aCooler, aCpu, aMemory, aMotherboard, unverify } from "../testing/fixtures";
+import { declaredReads, observedReads } from "../testing/reads";
 import type { Build, Rule } from "../types";
 import { PLATFORM_RULES } from "./platform";
 
@@ -168,54 +169,30 @@ describe("platform rule quality", () => {
 });
 
 /**
- * AGENTS.md section 4 invariant 4: `reads` must list every field the predicate
- * actually touches. An undeclared read bypasses confidence gating entirely —
- * the rule keeps emitting BLOCKER on data the gate never checked, and nothing
- * looks wrong. It is the highest-severity bug class in this engine because it
- * fails silently.
- *
- * The plan asserted this for MEM_CAPACITY_MAX only. Every rule is pinned here,
- * because a per-rule invariant checked on one rule is not checked.
+ * AGENTS.md section 4 invariant 4, enforced by observing the predicate rather
+ * than by restating its declaration. See `testing/reads.ts` for why a
+ * hand-written expectation map is not a mechanism.
  */
 describe("declared reads", () => {
-  const EXPECTED: Record<string, string[]> = {
-    SOCKET_CPU_MB: ["cpu.socket", "motherboard.socket"],
-    COOLER_SOCKET_SUPPORT: ["cooler.socketSupport", "cpu.socket"],
-    MEM_TYPE_MATCH: ["cpu.memoryTypes", "memory.type", "motherboard.memoryType"],
-    MEM_SLOT_COUNT: ["memory.moduleCount", "motherboard.memorySlots"],
-    MEM_CAPACITY_MAX: [
-      "cpu.maxMemoryGb",
-      "memory.moduleCapacityGb",
-      "memory.moduleCount",
-      "motherboard.maxMemoryGb",
-    ],
-    GRAPHICS_PRESENT: ["cpu.integratedGraphics", "motherboard.displayOutputs"],
-  };
+  for (const rule of PLATFORM_RULES) {
+    const builds = CASES.filter((c) => c.rule === rule.id).map((c) => c.build);
 
-  for (const [id, expected] of Object.entries(EXPECTED)) {
-    it(`${id} declares exactly the fields it reads`, () => {
-      const actual = byId(id)
-        .reads.map((r) => `${r.category}.${r.field}`)
-        .sort();
-      expect(actual).toEqual(expected);
+    it(`${rule.id} declares every field its predicate reads`, () => {
+      const declared = declaredReads(rule);
+      for (const read of observedReads(rule, builds)) {
+        expect(declared, `${rule.id} reads ${read} without declaring it`).toContain(read);
+      }
+    });
+
+    it(`${rule.id} declares nothing its predicate never reads`, () => {
+      const observed = new Set(observedReads(rule, builds));
+      const unread = declaredReads(rule).filter((field) => !observed.has(field));
+      expect(unread, `${rule.id} declares fields it never reads`).toEqual([]);
     });
   }
 
-  it("has an expectation for every registered rule", () => {
-    expect(Object.keys(EXPECTED).sort()).toEqual(PLATFORM_RULES.map((r) => r.id).sort());
-  });
-
-  // The declarations above are only worth anything if the runner acts on them.
-  // This closes the loop on a real rule rather than a synthetic one: unverify a
-  // field SOCKET_CPU_MB declares, and its BLOCKER must come back as a WARNING.
-  it("gates a real BLOCKER on the confidence of a field it declares", () => {
-    const build = aBuild({ motherboard: aMotherboard({ socket: "LGA1851" }) });
-    const mb = build.motherboard;
-    if (!mb) throw new Error("fixture has no motherboard");
-    build.motherboard = unverify(mb, "socket");
-
-    const [finding] = evaluateRule(build, byId("SOCKET_CPU_MB"));
-    expect(finding?.severity).toBe("WARNING");
-    expect(finding?.downgradedFrom).toBe("BLOCKER");
+  it("exercises every registered rule", () => {
+    const covered = new Set(CASES.map((c) => c.rule));
+    expect([...covered].sort()).toEqual(PLATFORM_RULES.map((r) => r.id).sort());
   });
 });
