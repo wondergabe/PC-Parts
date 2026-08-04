@@ -21,7 +21,15 @@ Never write "run the tests." Use these verbatim.
 | Lint | `pnpm lint` |
 | Lint with fixes | `pnpm lint:fix` |
 | Generate migration | `pnpm --filter @anvil/db generate` |
+| UI package only | `pnpm vitest run packages/ui/src` |
+| Web app, dev server | `pnpm --filter @anvil/web dev` |
+| Web app, production build | `pnpm --filter @anvil/web build` |
+| Web app, serve the build | `pnpm --filter @anvil/web start` |
 | **Full gate — run before every commit** | `pnpm lint && pnpm typecheck && pnpm test` |
+
+**`pnpm typecheck` runs three projects, not one:** the root, `packages/ui` and `apps/web`. They are separate because `packages/ui` and `apps/web` need `jsx` and the DOM libs while `packages/engine` must not have them — the engine is pure and browser-shippable, and its purity guard bans nondeterministic globals but not `document` or `localStorage`. The chain is `&&`, so **a failure in an earlier project means later ones never run**; when reading probe output, run the project you care about directly.
+
+**The full gate does not cover the browser suite.** P5 moves the assertions jsdom cannot make — axe, focus-indicator contrast, font network requests, first-paint theme, sub-pixel SVG geometry — into Playwright, and Playwright specs are not Vitest specs. `pnpm --filter @anvil/web e2e` and its CI job are added by P5 Task 12; until then, "full gate green" says nothing about any of them. Do not read it as if it does.
 
 Rules:
 

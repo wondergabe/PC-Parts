@@ -6,7 +6,9 @@
 
 **Goal:** Build `packages/ui` — tokens, theming, primitives, motion utilities and the three signature components — plus `apps/web`, the Next.js application that hosts the gallery they are reviewed in.
 
-**Tech Stack:** TypeScript (repo resolves **5.9.3**, not the 5.7.2 in `package.json`'s range) · React 19 · Next.js 15 (App Router) · Tailwind CSS 4 · shadcn/ui · Vitest + Testing Library · Playwright + `@axe-core/playwright`
+**Tech Stack:** TypeScript (repo resolves **5.9.3**, not the 5.7.2 in `package.json`'s range) · React 19.2.8 · **Next.js 16.3.0** (App Router) · Tailwind CSS 4.3.3 · shadcn/ui · Vitest + Testing Library · Playwright + `@axe-core/playwright`
+
+> Next is **16**, not the 15 this plan originally specified. `next@latest` resolved to 16.3.0 — the exact scenario Task 1 Step 4 warned about. Both majors declare the same React peer range, so the choice was open and 16 was taken deliberately. Full reasoning and the pinned version table are in Step 4.
 
 **Source spec:** [`docs/PRD.md`](../PRD.md) §15.2 (tokens — **exact values live there, not here**), §15.3 (motion), §16.1 (performance), §16.2 (accessibility), §9.3 (finding presentation)
 **Visual direction:** [`docs/experience.md`](../experience.md) §15 — decided, PRD §21 decision 2 closed 2026-08-03
@@ -259,11 +261,25 @@ Each later task adds its exports here **and** to `docs/interfaces.md` in the sam
 
 - [ ] **Step 8: shadcn and fonts**
 
-Create `components.json`. Add licensed WOFF2 assets and `apps/web/src/app/fonts.ts` using `next/font/local`, applied in `layout.tsx`. `packages/ui` consumes the resulting CSS variables and never imports `next/*`.
+Create `components.json`, the Next App Router scaffold under `apps/web/src/app/`, `next.config.ts` with `transpilePackages: ["@anvil/ui"]`, and `postcss.config.mjs` for Tailwind 4. **Recreate `apps/web/tsconfig.json` and append it to the root `typecheck` script** — verified by putting a type error under `apps/web/src/app/` and watching the chain report it.
+
+Fonts go in `apps/web/src/app/fonts/` and are wired in `fonts.ts` via `next/font/local`, applied in `layout.tsx`. `packages/ui` consumes only the CSS variables and never imports `next/*`.
+
+> **Executed 2026-08-04.** Four latin WOFF2 subsets, 110,236 bytes total: Archivo variable (34.9KB), IBM Plex Sans variable (45.7KB), IBM Plex Mono 400 and 500 (14.7KB each). Google publishes 31 subsets across these families; only latin ships, because v1 is English and PRD §16.5 wants i18n *possible*, not paid for now.
+>
+> `next build` emits all four to `/_next/static/media/` and **no reference to `fonts.gstatic.com` or `fonts.googleapis.com` survives anywhere in the build output** — grepped, not assumed. That is PRD §16.4's CSP requirement satisfied at the only point where it can be checked.
+>
+> **Next 16 gave no trouble.** The concern that shadcn's Tailwind 4 guidance targets Next 15 did not materialise here; `next build` succeeded first time with Tailwind 4.3.3 and a transpiled workspace package. It may still bite when Task 7 generates actual shadcn components.
+>
+> `next-env.d.ts` is **gitignored**, matching Next's own template. It is generated on build and `import`s `./.next/types/…`, which is itself ignored — committing it would put a generated file pointing at build output into the tree. Typecheck passes with or without it, verified both ways.
 
 - [ ] **Step 9: Register every command in AGENTS.md §1**
 
-Exactly these, added in the same commit: `pnpm --filter @anvil/web dev`, `pnpm --filter @anvil/web build`, `pnpm --filter @anvil/web start`, `pnpm --filter @anvil/web e2e`, `pnpm --filter @anvil/ui generate:tokens`, `pnpm vitest run packages/ui/src`. The draft's *"and whatever the gallery route needs"* is not an exact command and AGENTS.md §1 forbids it.
+**Register only commands that work.** Added here, each verified running: `pnpm --filter @anvil/web dev`, `pnpm --filter @anvil/web build`, `pnpm --filter @anvil/web start`, `pnpm vitest run packages/ui/src`.
+
+`pnpm --filter @anvil/ui generate:tokens` belongs to **Task 2** and `pnpm --filter @anvil/web e2e` to **Task 12**, registered in the commits that create them. Listing a command before its script exists puts a broken instruction in the contract, which is worse than a late one.
+
+AGENTS.md §1 also gains two notes this task earned: that `pnpm typecheck` now runs three projects and short-circuits on `&&`, and that the full gate does **not** cover the browser suite — so "full gate green" must not be read as covering axe, focus contrast or font requests. The draft's *"and whatever the gallery route needs"* is not an exact command and AGENTS.md §1 forbids it.
 
 - [ ] **Step 10:** Run `pnpm lint && pnpm typecheck && pnpm test`. Commit.
 
