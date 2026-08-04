@@ -125,7 +125,19 @@ Add all four, run both commands, record the output:
 | `export const p: number = "no";` | `packages/ui/src/probe.tsx` | `pnpm typecheck` reports **nothing** — the file is not compiled |
 | `export const p = document.title;` | `packages/ui/src/probe-dom.ts` | `error TS2584: Cannot find name 'document'` |
 | `expect(1).toBe(2)` | `packages/ui/src/probe.test.tsx` | `pnpm test` reports the **same** counts as before — never collected |
-| `export const p: number = "no";` | `apps/web/src/app/probe-app.ts` | `pnpm typecheck` reports **nothing** — see the App Router defect below |
+| `export const p: number = "no";` | `apps/web/app/probe-app.ts` — the **Next default** location | `pnpm typecheck` reports **nothing**. This is why the app is housed under `src/app/` instead |
+| `export const p: number = "no";` | `apps/web/src/app/probe-app.ts` | `error TS2322` — this path **is** already covered, and the probe exists to prove the chosen layout works |
+
+> **Run all five, 2026-08-03, before any config edit — recorded output:**
+>
+> ```
+> apps/web/src/app/probe-app.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
+> packages/ui/src/probe-dom.ts(1,25): error TS2584: Cannot find name 'document'.
+> ```
+>
+> `packages/ui/src/probe.tsx` and `apps/web/app/probe-app.ts` produced **no output at all**, and `pnpm test` reported `540 passed (29 files)` — unchanged, with `probe.test.tsx` asserting `1 === 2`.
+>
+> An earlier revision of this table expected the `src/app` probe to report nothing. **That was wrong**, and only running it showed why: `apps/*/src/**` already covers `apps/web/src/app/`, so the defect lives at the Next *default* path, not at the corrected one. The probe was testing the right idea at the wrong location — which is exactly the class of error this plan exists to catch, found in the plan by the plan's own first step.
 
 - [ ] **Step 2: Fix the harness, rerun the same probes, watch them turn red**
 
