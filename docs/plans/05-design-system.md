@@ -232,7 +232,22 @@ Deleting all five probes leaves nothing proving the harness *stays* fixed — a 
 
 `packages/ui/src/no-server-imports.test.ts`. Scan **non-test `.ts` and `.tsx`** recursively. Reject `@anvil/db`, `drizzle-orm`, `pg`, `server-only`, `next/*`, and every Node built-in with and without the `node:` prefix. Also assert none of those appear in `packages/ui/package.json` dependencies.
 
-> A guard test. Per AGENTS.md §1 it has no red state — verify it with **four separate** deliberate violations, one per branch, since a guard that catches only the case you tested is a guard for that case alone: a `.tsx` importing `drizzle-orm`, one importing `next/headers`, one importing bare `fs`, and one importing `node:fs`. Then add `pg` to `packages/ui/package.json` and confirm the dependency assertion bites too.
+> A guard test. Per AGENTS.md §1 it has no red state — verify it with **separate** deliberate violations, one per branch, since a guard that catches only the case you tested is a guard for that case alone.
+>
+> **Verified 2026-08-04, six branches, each watched failing and reverted:**
+>
+> | Violation | Guard output |
+> |---|---|
+> | `import { sql } from "drizzle-orm"` | `expected [ 'violation.tsx imports drizzle-orm' ] to deeply equal []` |
+> | `import { headers } from "next/headers"` | `+ "violation.tsx imports next/headers"` |
+> | `import { readFileSync } from "fs"` | `expected [ 'violation.tsx imports fs' ] to deeply equal []` |
+> | `import { readFileSync } from "node:fs"` | `expected [ 'violation.tsx imports node:fs' ] to deeply equal []` |
+> | `pg` added to `dependencies` | `expected [ 'pg' ] to deeply equal []` |
+> | source directory emptied | `expected 0 to be greater than 0` |
+>
+> The bare-vs-prefixed pair matters: `fs` and `node:fs` are different specifiers and a guard checking one form silently permits the other. The last row is the anti-vacuous branch — without it the suite passes most confidently when it is checking nothing, because an empty scan is a clean scan.
+>
+> **The guard must declare `@vitest-environment node`.** Under the package-wide jsdom environment `import.meta.url` is an http URL, not a file one, and `fileURLToPath` rejects it with *"The URL must be of scheme file"* — a collection error, reported as `no tests`, which reads like a pass at a glance.
 >
 > **The draft's "expected: FAIL until `tokens.ts` lands" was not satisfiable**: `tokens.ts` is Task 2's output, and AGENTS.md §2 forbids committing with a failing test, so Task 1 could never have completed.
 
