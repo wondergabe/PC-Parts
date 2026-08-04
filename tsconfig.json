@@ -1,4 +1,6 @@
 {
+  "//": "The node-and-browser-neutral half of the workspace. `packages/ui` and `apps/web` are EXCLUDED here and typechecked by their own configs, which add `jsx` and the DOM libs. Adding DOM to the shared base instead would let `packages/engine` reach `document` with no typecheck error and no purity guard to catch it — the engine bans nondeterministic globals but not DOM ones. `pnpm typecheck` runs all three projects.",
   "extends": "./tsconfig.base.json",
-  "include": ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts", "*.config.ts"]
+  "include": ["packages/*/src/**/*.ts", "*.config.ts"],
+  "exclude": ["packages/ui"]
 }

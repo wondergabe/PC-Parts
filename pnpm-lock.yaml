@@ -21,6 +21,12 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@26.1.2)
 
+  apps/web:
+    devDependencies:
+      '@anvil/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+
   packages/db:
     dependencies:
       '@anvil/schema':
@@ -54,6 +60,15 @@ importers:
       zod:
         specifier: ^3.24.1
         version: 3.25.76
+
+  packages/ui:
+    devDependencies:
+      '@anvil/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@anvil/schema':
+        specifier: workspace:*
+        version: link:../schema
 
 packages:
 

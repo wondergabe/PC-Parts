@@ -127,6 +127,10 @@ Every task's requirements implicitly include this section.
 
 The Next application goes at **`apps/web/src/app/`**, not the `apps/web/app/` default. Step 2 measures why.
 
+**Also create `packages/ui/src/index.ts` here**, not at Step 7. A tsconfig whose `include` matches no files fails with **TS18003**, so `packages/ui` cannot be typechecked at all until one source file exists. Step 7 still owns the `exports` map and the rule that every later task adds to it.
+
+**Do not create `apps/web/tsconfig.json` yet.** It would hit the same TS18003, because the Next application does not exist until Step 8. Step 8 creates it *and* appends `&& tsc -p apps/web/tsconfig.json` to the root `typecheck` script — and verifies it by re-running the `apps/web/src/app` probe and watching it error. Until then **nothing under `apps/web` is typechecked**, which is recorded in `apps/web/README.md` so it cannot be forgotten quietly.
+
 > **This step was missing entirely** until it was noticed while executing the task. The rewrite replaced the draft's "add both packages to the workspace" with the probe work and never put the scaffolding back — so a task named "Scaffold" scaffolded nothing, and every later step operated on packages that did not exist.
 
 - [ ] **Step 2: Write the probes and watch them fail — before touching any config**
@@ -163,7 +167,23 @@ Each probe must now produce its real error. Only then delete them.
 | `tsconfig.json` | `include` is `["packages/*/src/**/*.ts", "apps/*/src/**/*.ts", "*.config.ts"]` | Cover `.tsx`, **and cover the app tree that actually exists**. `apps/*/src/**` does not match `apps/web/app/` — a Next App Router project conventionally lives at `app/`, so the entire web application would go unchecked. This plan puts it under `apps/web/src/app/` so one glob covers it; if you choose `apps/web/app/` instead, the glob must change to match |
 | `vitest.config.ts` | `include` is `["packages/**/src/**/*.test.ts", "apps/**/src/**/*.test.ts"]` | Same two defects. Use `**/*.test.{ts,tsx}` and a path that covers wherever the app's tests actually live. Every Testing Library test in Tasks 3–11 is otherwise invisible while the suite reports green |
 | `tsconfig.base.json` | No `jsx` option; `"lib": ["ES2023"]`; `"types": ["node"]` | **Do not add `DOM` to the base config.** It is shared with `packages/engine` and `packages/schema`, and the engine is a pure, browser-shippable package whose purity guard bans nondeterministic globals but *not* `document`, `window` or `localStorage`. Widening the base lib would let engine code reach the DOM with no typecheck error and no guard to catch it. Use a per-project config: `packages/ui` and `apps/web` get `"jsx": "react-jsx"` and `"DOM"`/`"DOM.Iterable"`; engine and schema keep the narrower environment |
-| `vitest.config.ts` | No `environment` | `jsdom` (or `happy-dom`) for `packages/ui` and `apps/web`, `node` elsewhere. Testing Library cannot render otherwise |
+| `vitest.config.ts` | No `environment` | `jsdom` (or `happy-dom`) for `packages/ui` and `apps/web`, `node` elsewhere. Testing Library cannot render otherwise. **This one belongs in Step 4, not here** — naming an environment Vitest cannot resolve fails the whole suite, and `jsdom` is not installed until then |
+
+> **Executed 2026-08-04. Recorded output after the fix:**
+>
+> ```
+> packages/ui/src/probe.tsx(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
+> apps/web/src/app/probe-app.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
+> ❯ packages/ui/src/probe.test.tsx (1 test | 1 failed)
+> Test Files  1 failed | 29 passed (30)
+>      Tests  1 failed | 540 passed (541)
+> ```
+>
+> All four real defects now report. `probe-dom.ts` stopped erroring, which is the DOM lib arriving in `packages/ui` only. `apps/web/app/probe-app.ts` still reports nothing — correct, and the reason the app is housed under `src/app/`.
+>
+> **The engine boundary was verified by deliberate violation:** `document.title` added to `packages/engine/src` still fails with TS2584 while `packages/ui` compiles it. The split works; a shared-config fix would have silently removed that.
+>
+> Note the typecheck chain **short-circuits on `&&`** — a failure in `packages/ui` means `apps/web` never runs. Verify each project individually when reading probe output, or a later project's silence will look like a pass.
 
 > **The DOM-lib defect is the subtle one.** The obvious fix — one line in the base config — silently removes the boundary that makes `packages/engine` safe to ship to the browser and to reason about as pure. Adding a DOM global to a shared config is exactly the kind of change that looks like configuration and behaves like an architectural decision.
 
