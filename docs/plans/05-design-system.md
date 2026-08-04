@@ -191,13 +191,42 @@ Each probe must now produce its real error. Only then delete them.
 
 - [ ] **Step 4: Install and pin exact versions**
 
-React, Next, Tailwind, `@testing-library/react`, `@testing-library/user-event`, `jsdom`, `@playwright/test`, `@axe-core/playwright`, and the shadcn CLI. **Record the exact resolved version of each in this table when you install them** — "Next 15.x" is not a pin, and an unpinned scaffold in 2026 does not necessarily produce Next 15. Settle TypeScript to one version: the root range says `^5.7.2`, the lockfile resolves 5.9.3.
+**Installed 2026-08-04, exact pins, no ranges:**
+
+| Package | Version | Where |
+|---|---|---|
+| `next` | **16.3.0** | `apps/web` |
+| `react`, `react-dom` | 19.2.8 | `apps/web` deps; `packages/ui` dev + **peer** `^19.0.0` |
+| `@types/react` / `@types/react-dom` | 19.2.18 / 19.2.4 | both |
+| `tailwindcss`, `@tailwindcss/postcss` | 4.3.3 | `apps/web` |
+| `@testing-library/react` | 16.3.2 | root |
+| `@testing-library/user-event` | 14.6.3 | root |
+| `jsdom` | 30.0.1 | root |
+| `@playwright/test` | 1.62.1 | root |
+| `@axe-core/playwright` | 4.12.1 | root |
+
+> **Next is 16, not 15.** The plan specified 15 and `next@latest` resolved to **16.3.0** — confirming the warning that an unpinned scaffold in 2026 would not produce 15. Both majors declare the identical React peer range (`^18.2.0 || ^19.0.0`) and the repo's Node ≥22 satisfies both, so the choice was open rather than forced. 16 was taken deliberately: this is greenfield with nothing to migrate, and starting a major behind buys only a future upgrade. The cost is that shadcn's Tailwind 4 integration guidance targets 15, so **Task 8 should expect friction there and record whatever it finds.**
+
+React is a **peer** dependency of `packages/ui`, not a bundled one — two copies of React in one tree breaks hooks, and the app supplies it.
+
+TypeScript is left at the root's `^5.7.2` resolving to 5.9.3; pinning it is a repo-wide change and does not belong in P5.
 
 - [ ] **Step 5: Leave a permanent collection regression test**
 
 Deleting all five probes leaves nothing proving the harness *stays* fixed — a later config edit could silently re-narrow the globs and every suite would go quiet again. Keep one **passing** `.test.tsx` that renders a trivial component and asserts on the rendered DOM. It fails loudly if TSX collection or the jsdom environment ever regresses, and unlike the probes it belongs in the tree permanently.
 
 > It comes after Step 4 because it renders: it needs React, Testing Library and the jsdom environment, none of which exist until the install.
+
+> **Executed 2026-08-04.** `packages/ui/src/tsx-collection.test.tsx` asserts all three failure modes at once — collection, JSX compilation, and a DOM to render into. Watched failing first with the environment unset:
+>
+> ```
+> ReferenceError: document is not defined
+>  ❯ Proxy.render node_modules/@testing-library/react/dist/pure.js:256:5
+> ```
+>
+> That is the correct red: the file *was* collected and the JSX *did* compile, so only the environment was missing. After adding `environmentMatchGlobs`, green — and the suite went from 540/29 to **541/30**.
+>
+> **`packages/engine` was confirmed to stay on `node`**: a temporary test asserting `typeof document === "undefined"` there passed, so the jsdom environment did not leak into the package whose purity guarantees depend on not having one.
 
 - [ ] **Step 6: Write the server-import guard**
 
