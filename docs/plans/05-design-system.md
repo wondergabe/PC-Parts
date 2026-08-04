@@ -114,11 +114,26 @@ Every task's requirements implicitly include this section.
 
 **This is the highest-risk task in the plan and the draft treated it as boilerplate.** Three separate gates would have passed while inspecting none of P5's source.
 
-- [ ] **Step 1: Write the probes and watch them fail — before touching any config**
+- [ ] **Step 1: Create the two workspace packages**
+
+`pnpm-workspace.yaml` already declares `packages/*` and `apps/*`; `apps/` does not exist. Create:
+
+| Path | Contents |
+|---|---|
+| `packages/ui/package.json` | `name: "@anvil/ui"`, `private: true`, `type: "module"`. **No dependencies yet** — they arrive in Step 4 |
+| `packages/ui/tsconfig.json` | Extends the base; adds `"jsx": "react-jsx"` and the DOM libs in Step 3 |
+| `apps/web/package.json` | `name: "@anvil/web"`, `private: true`, `type: "module"` |
+| `apps/web/tsconfig.json` | Same shape as `packages/ui`'s |
+
+The Next application goes at **`apps/web/src/app/`**, not the `apps/web/app/` default. Step 2 measures why.
+
+> **This step was missing entirely** until it was noticed while executing the task. The rewrite replaced the draft's "add both packages to the workspace" with the probe work and never put the scaffolding back — so a task named "Scaffold" scaffolded nothing, and every later step operated on packages that did not exist.
+
+- [ ] **Step 2: Write the probes and watch them fail — before touching any config**
 
 The draft had this backwards: it fixed the harness first and added the sentinel afterwards, which is implementation before test and violates AGENTS.md §2. The probes *are* this task's failing test.
 
-Add all four, run both commands, record the output:
+Add all five, run both commands, record the output:
 
 | Probe | Location | Expected |
 |---|---|---|
@@ -139,7 +154,7 @@ Add all four, run both commands, record the output:
 >
 > An earlier revision of this table expected the `src/app` probe to report nothing. **That was wrong**, and only running it showed why: `apps/*/src/**` already covers `apps/web/src/app/`, so the defect lives at the Next *default* path, not at the corrected one. The probe was testing the right idea at the wrong location — which is exactly the class of error this plan exists to catch, found in the plan by the plan's own first step.
 
-- [ ] **Step 2: Fix the harness, rerun the same probes, watch them turn red**
+- [ ] **Step 3: Fix the harness, rerun the same probes, watch them turn red**
 
 Each probe must now produce its real error. Only then delete them.
 
@@ -152,25 +167,19 @@ Each probe must now produce its real error. Only then delete them.
 
 > **The DOM-lib defect is the subtle one.** The obvious fix — one line in the base config — silently removes the boundary that makes `packages/engine` safe to ship to the browser and to reason about as pure. Adding a DOM global to a shared config is exactly the kind of change that looks like configuration and behaves like an architectural decision.
 
-> **Demonstrated, not deduced — 2026-08-03.** Three probes were added to `packages/engine/src` and removed again:
->
-> | Probe | Result |
-> |---|---|
-> | `probeA.tsx` containing `export const probeA: number = "definitely not a number";` | `pnpm typecheck` reported **nothing**. The file was never compiled |
-> | `probeB.ts` containing `document.title` | `error TS2584: Cannot find name 'document'. … Try changing the 'lib' compiler option to include 'dom'` |
-> | `probeC.test.tsx` containing `expect(1).toBe(2)` | `pnpm test` reported **532 passed across 28 files** — unchanged. A test that cannot pass was never collected |
->
-> Reproduce these before fixing the configs and after. The third is the one to internalise: the suite reported fully green with a guaranteed-failing test sitting in the source tree.
-
-- [ ] **Step 3: Leave a permanent collection regression test**
-
-Deleting all four probes leaves nothing proving the harness *stays* fixed — a later config edit could silently re-narrow the globs and every suite would go quiet again. Keep one **passing** `.test.tsx` that renders a trivial component and asserts on the rendered DOM. It fails loudly if TSX collection or the jsdom environment ever regresses, and unlike the probes it belongs in the tree permanently.
+> The same three probes were run against `packages/engine/src` before this plan was corrected, with identical results — the blindness is repo-wide, not a property of the new packages.
 
 - [ ] **Step 4: Install and pin exact versions**
 
 React, Next, Tailwind, `@testing-library/react`, `@testing-library/user-event`, `jsdom`, `@playwright/test`, `@axe-core/playwright`, and the shadcn CLI. **Record the exact resolved version of each in this table when you install them** — "Next 15.x" is not a pin, and an unpinned scaffold in 2026 does not necessarily produce Next 15. Settle TypeScript to one version: the root range says `^5.7.2`, the lockfile resolves 5.9.3.
 
-- [ ] **Step 5: Write the server-import guard**
+- [ ] **Step 5: Leave a permanent collection regression test**
+
+Deleting all five probes leaves nothing proving the harness *stays* fixed — a later config edit could silently re-narrow the globs and every suite would go quiet again. Keep one **passing** `.test.tsx` that renders a trivial component and asserts on the rendered DOM. It fails loudly if TSX collection or the jsdom environment ever regresses, and unlike the probes it belongs in the tree permanently.
+
+> It comes after Step 4 because it renders: it needs React, Testing Library and the jsdom environment, none of which exist until the install.
+
+- [ ] **Step 6: Write the server-import guard**
 
 `packages/ui/src/no-server-imports.test.ts`. Scan **non-test `.ts` and `.tsx`** recursively. Reject `@anvil/db`, `drizzle-orm`, `pg`, `server-only`, `next/*`, and every Node built-in with and without the `node:` prefix. Also assert none of those appear in `packages/ui/package.json` dependencies.
 
@@ -178,21 +187,21 @@ React, Next, Tailwind, `@testing-library/react`, `@testing-library/user-event`, 
 >
 > **The draft's "expected: FAIL until `tokens.ts` lands" was not satisfiable**: `tokens.ts` is Task 2's output, and AGENTS.md §2 forbids committing with a failing test, so Task 1 could never have completed.
 
-- [ ] **Step 6: Create the package's public entry point**
+- [ ] **Step 7: Create the package's public entry point**
 
 `packages/ui/src/index.ts` plus the `exports` map in `packages/ui/package.json`, mirroring how `@anvil/engine` publishes its two entry points. **The draft never created one.** Every later task's tests import from relative paths inside `src`, so they would all pass while P6 and P7 could not import a single symbol — and Task 12's bundle budget would measure an empty entry and report a comfortably small number.
 
 Each later task adds its exports here **and** to `docs/interfaces.md` in the same commit (AGENTS.md §6).
 
-- [ ] **Step 7: shadcn and fonts**
+- [ ] **Step 8: shadcn and fonts**
 
 Create `components.json`. Add licensed WOFF2 assets and `apps/web/src/app/fonts.ts` using `next/font/local`, applied in `layout.tsx`. `packages/ui` consumes the resulting CSS variables and never imports `next/*`.
 
-- [ ] **Step 8: Register every command in AGENTS.md §1**
+- [ ] **Step 9: Register every command in AGENTS.md §1**
 
 Exactly these, added in the same commit: `pnpm --filter @anvil/web dev`, `pnpm --filter @anvil/web build`, `pnpm --filter @anvil/web start`, `pnpm --filter @anvil/web e2e`, `pnpm --filter @anvil/ui generate:tokens`, `pnpm vitest run packages/ui/src`. The draft's *"and whatever the gallery route needs"* is not an exact command and AGENTS.md §1 forbids it.
 
-- [ ] **Step 7:** Run `pnpm lint && pnpm typecheck && pnpm test`. Commit.
+- [ ] **Step 10:** Run `pnpm lint && pnpm typecheck && pnpm test`. Commit.
 
 ---
 
