@@ -810,7 +810,7 @@ Concretely:
 | Token group | Specification |
 |---|---|
 | Type | Display: **Archivo**. Body/UI: **IBM Plex Sans**. Numeric/data: **IBM Plex Mono**, tabular figures, everywhere a number appears. All open-licence and self-hosted — no third-party font CDN, as required by the CSP rule in §16.4. Scale: 12/13/14/16/20/24/32/48 |
-| Color | Five neutral tokens plus one accent, and five semantic severity colors. **All are per-theme**; exact values below |
+| Color | **Four** neutral tokens plus one accent, and five semantic colors — the four engine severities plus `success`, which is not a `Severity`. **All are per-theme**; exact values below |
 | Spacing | 4px base, 4/8/12/16/24/32/48/64 |
 | Radius | 6px default, 10px cards, 2px badges |
 | Elevation | 3 levels, expressed as border + subtle shadow, not shadow alone |
@@ -828,9 +828,11 @@ Concretely:
 | `etch` | `#8A9295` | `#5A6265` | Secondary text, rules, dimension lines |
 | `pad` | `#C9A227` | `#86690E` | **The only accent.** Interactive affordances exclusively — links, focus, active state. Never decorative |
 
-#### Severity colors
+#### Semantic colors
 
-Severity values are **theme-specific and must be**. No single shade can satisfy the 4.5:1 requirement in both themes: clearing it against dark `board` requires relative luminance ≥ 0.22246, and against light `substrate` requires ≤ 0.15475. Those ranges do not overlap, so a shared value is arithmetically impossible, not merely undesirable.
+Four of these are `Severity` members in `@anvil/engine`; **`success` is not.** It is a semantic colour with no corresponding severity, so a `SEVERITY_META`-style map keyed on `Severity` covers four entries, not five.
+
+Values are **theme-specific and must be**. No single shade can satisfy the 4.5:1 requirement in both themes: clearing it against dark `board` requires relative luminance ≥ 0.22246, and against light `substrate` requires ≤ 0.15475. Those ranges do not overlap, so a shared value is arithmetically impossible, not merely undesirable.
 
 | Token | Dark | vs `substrate` / `board` | Light | vs `substrate` / `board` |
 |---|---|---|---|---|
@@ -871,7 +873,15 @@ Motion is functional. Every animation must explain a state change or express a p
 | Filter application | List reflows with 120ms FLIP transitions on surviving rows |
 | Page transitions | View Transitions API where supported; instant fallback |
 
-**Rules:** all motion is transform/opacity only (never layout-triggering properties). `prefers-reduced-motion` disables all non-essential motion and reduces the rest to instant state changes — with the guided reveal falling back to a single fade. No animation exceeds 400ms except the guided reveal.
+**Rules:** `prefers-reduced-motion` disables all non-essential motion and reduces the rest to instant state changes — with the guided reveal falling back to a single fade. No animation exceeds 400ms except the guided reveal.
+
+**Animatable properties.** The binding rule is that motion must **never trigger layout**. Animating any of these is a defect:
+
+`width` · `height` · `top` · `right` · `bottom` · `left` · `inset` · `margin` · `padding` · `font-size` · `border-width`
+
+Everything else in this section is permitted: `transform` and `opacity` do the structural work, and `color`, `background-color`, `border-color`, `box-shadow` and `outline-color` carry the state changes this section explicitly requires.
+
+> **This supersedes "all motion is transform/opacity only," which contradicted the table above it.** That rule and the 160ms colour/icon crossfade and the 400ms border pulse could not all hold — colour is neither `transform` nor `opacity`, though it is also not layout-triggering. The allow-list was the mistaken half; the intent, which was to forbid layout thrash, is preserved exactly. Corrected 2026-08-03, found while planning P5.
 
 ### 15.4 Signature interactions
 
