@@ -1,0 +1,201 @@
+category,manufacturer,model,mpn,tier,mpn_hard,problematic,notes,source
+cpu,AMD,Ryzen 7 9800X3D,100-100001084WOF,popular_current,false,false,,newegg
+cpu,AMD,Ryzen 5 9600X,100-100001405WOF,popular_current,false,false,,newegg
+cpu,AMD,Ryzen 9 9900X,100-100000662WOF,popular_current,false,false,,newegg
+cpu,AMD,Ryzen 9 9950X3D,100-100000719WOF,popular_current,false,false,,newegg
+cpu,AMD,Ryzen 7 9700X,100-100001404WOF,popular_current,false,false,,newegg
+cpu,AMD,Ryzen 9 9950X,100-100001277WOF,popular_current,false,false,,newegg
+cpu,AMD,Ryzen 9 9900X3D,100-100001368WOF,popular_current,false,false,,newegg
+cpu,Intel,Core Ultra 9 285K,BX80768285K,popular_current,false,false,,newegg
+cpu,Intel,Core Ultra 7 265K,BX80768265K,popular_current,false,false,,newegg
+cpu,Intel,Core Ultra 5 245K,BX80768245K,popular_current,false,false,,newegg
+cpu,AMD,Ryzen 7 9850X3D,100-100001973WOF,longtail_current,false,false,newer sku low volume,newegg
+cpu,AMD,Ryzen 9 9950X3D2 Dual Edition,100-100001978WOF,longtail_current,false,true,dual edition variant,newegg
+cpu,Intel,Core Ultra 7 270K Plus,BX80768270K,longtail_current,false,false,arrow lake refresh,newegg
+cpu,Intel,Core Ultra 5 250K Plus,BX80768250K,longtail_current,false,false,arrow lake refresh,newegg
+cpu,Intel,Core Ultra 5 250KF Plus,BX80768250KF,longtail_current,false,false,,newegg
+cpu,Intel,Core Ultra 7 265KF,BX80768265KF,longtail_current,false,false,,newegg
+cpu,AMD,Ryzen 7 9700X (WOZ pack),100-100001404WOZ,longtail_current,false,true,same die as WOF different pack,newegg
+cpu,Intel,Core Ultra 5 225,,longtail_current,true,true,no mpn in listing title,newegg
+cpu,AMD,Ryzen 7 7800X3D,100-100000910WOF,previous_gen,false,false,,newegg
+cpu,AMD,Ryzen 5 7500F,100-000000597,previous_gen,false,false,,newegg
+cpu,AMD,Ryzen 7 7700X3D,,previous_gen,true,true,no mpn in listing title,newegg
+cpu,Intel,Core i5-14600K,BX8071514600K,previous_gen,false,false,,newegg
+cpu,Intel,Core i7-14700K,BX8071514700K,previous_gen,false,false,,newegg
+cpu,AMD,Ryzen 7 5800X3D 10th Anniversary Edition,100-100000651POF,near_eol,false,true,limited edition on eol am4,newegg
+cpu,Intel,Core i9-12900K,BX8071512900K,near_eol,false,false,lga1700 12th gen winding down,newegg
+gpu,GIGABYTE,Gaming GeForce RTX 5080 OC 16GB,GV-N5080GAMING OC-16GD,popular_current,false,false,,newegg
+gpu,MSI,SHADOW GeForce RTX 5070 12G 3X OC,RTX 5070 12G SHADOW 3X OC,popular_current,false,false,,newegg
+gpu,GIGABYTE,Gaming GeForce RTX 5070 Ti OC 16GB,GV-N507TGAMING OC-16GD,popular_current,false,false,,newegg
+gpu,MSI,Ventus GeForce RTX 5070 Ti 16G 3X OC,RTX 5070 TI 16G VENTUS 3X OC,popular_current,false,false,,newegg
+gpu,ASUS,PRIME GeForce RTX 5070 Ti 16GB,PRIME-RTX5070TI-16G,popular_current,false,false,,newegg
+gpu,Sapphire,PULSE Radeon RX 9070 XT 16GB,11348-03-20G,popular_current,false,false,,newegg
+gpu,GIGABYTE,Gaming Radeon RX 9070 XT OC 16GB,GV-R9070XTGAMING OC-16GD,popular_current,false,false,,newegg
+gpu,Sapphire,PULSE Radeon RX 9060 XT 16GB,11350-03-20G,popular_current,false,false,,newegg
+gpu,GIGABYTE,Gaming GeForce RTX 5090 OC 32GB,GV-N5090GAMING OC-32GD,popular_current,false,false,,newegg
+gpu,ASUS,PRIME GeForce RTX 5070 12GB,PRIME-RTX5070-12G,popular_current,false,false,,newegg
+gpu,ONIX,LUMI Arc B580 12GB,8346-00278,longtail_current,false,true,obscure brand,newegg
+gpu,ZOTAC,Twin Edge OC GeForce RTX 5060 Ti 8GB,ZOTAC GAMING GeForce RTX 5060 Ti 8GB Twin Edge OC,longtail_current,true,true,mpn is restated title not a code,newegg
+gpu,XFX,Quicksilver Radeon RX 9070 XT Gaming Edition,RX-97TQICKBA,longtail_current,false,false,,newegg
+gpu,XFX,Swift Radeon RX 9060 XT OC Gaming Edition,,longtail_current,true,true,no mpn in listing title,newegg
+gpu,ASRock,Challenger Arc B570 10GB,B570 CL 10GO,longtail_current,false,false,,newegg
+gpu,MSI,GeForce RTX 5070 Ti 16G FRIEREN EDITION OC,RTX 5070 Ti 16G FRIEREN EDITION OC,longtail_current,false,true,anime collab limited edition,newegg
+gpu,ASUS,TUF Gaming white GeForce RTX 5070 Ti OC 16GB,TUF-RTX5070TI-O16G-WHITE-GAMING,longtail_current,false,true,white colourway variant,newegg
+gpu,GIGABYTE,AORUS GeForce RTX 5060 Ti 16GB AI BOX,AORUS RTX 5060 TI AI BOX,longtail_current,false,true,non standard sku naming,newegg
+gpu,ASRock,Challenger Radeon RX 7600 8GB,RX7600 CL 8GO,previous_gen,false,false,,newegg
+gpu,XFX,Speedster QICK309 Radeon RX 7600 XT 16GB,RX-76TQICKBP,previous_gen,false,false,,newegg
+gpu,ASRock,Radeon RX 7900 XTX 24GB OEM,RX7900XTX 24G,previous_gen,false,true,oem packaging variant,newegg
+gpu,ASRock,Challenger Arc A580 8GB,A580 CL 8GO,previous_gen,false,false,,newegg
+gpu,MSI,Ventus GeForce RTX 3060 12GB 2X OC,RTX 3060 Ventus 2X 12G OC,previous_gen,false,false,,newegg
+gpu,ASRock,Challenger Arc A380 6GB ITX OC,A380 CLI 6G OC,near_eol,false,false,,newegg
+gpu,MSI,Ventus GeForce RTX 3050 6GB 2X OC,RTX 3050 VENTUS 2X 6G OC,near_eol,false,false,,newegg
+motherboard,GIGABYTE,X870 AORUS ELITE WIFI7,X870 AORUS ELITE WIFI7,popular_current,false,false,,newegg
+motherboard,MSI,MAG X870 TOMAHAWK WIFI,MAG X870 TOMAHAWK WIFI,popular_current,false,false,,newegg
+motherboard,GIGABYTE,B650M GAMING PLUS WIFI,B650M GAMING PLUS WIFI,popular_current,false,false,,newegg
+motherboard,ASRock,B650M Pro RS WiFi,B650M Pro RS WiFi,popular_current,false,false,,newegg
+motherboard,MSI,MPG X870E CARBON WIFI,MPG X870E CARBON WIFI,popular_current,false,false,,newegg
+motherboard,ASRock,X870E NOVA WIFI,X870E NOVA WIFI,popular_current,false,false,,newegg
+motherboard,ASUS,ROG Crosshair 2006 X870E,,longtail_current,true,true,non standard model naming,newegg
+motherboard,GIGABYTE,X870E AORUS MASTER X3D ICE,X870E AORUS MASTER X3D ICE,longtail_current,false,true,x3d plus white ice variant,newegg
+motherboard,ASUS,ROG STRIX B850-A GAMING WIFI R2,ROG STRIX B850-A GAMING WIFI R2,longtail_current,false,true,r2 board revision suffix,newegg
+motherboard,GIGABYTE,B850 AORUS ELITE WIFI7 ICE,B850 AORUS ELITE WIFI7 ICE,longtail_current,false,true,white ice variant of non-ice sku,newegg
+motherboard,ASRock,B550M PRO4,B550M PRO4,previous_gen,false,false,,newegg
+motherboard,ASUS,TUF GAMING B550-PLUS WIFI II,TUF GAMING B550-PLUS WIFI II,previous_gen,false,true,version ii revision suffix,newegg
+motherboard,MSI,PRO B550M PRO-VDH WIFI,PRO B550M PRO-VDH WIFI,previous_gen,false,false,,newegg
+motherboard,MSI,MAG Z890 TOMAHAWK WIFI,MAG Z890 TOMAHAWK WIFI,popular_current,false,false,,newegg
+motherboard,GIGABYTE,Z890 AORUS MASTER,Z890 AORUS MASTER,popular_current,false,false,,newegg
+motherboard,ASUS,ROG STRIX Z890-E GAMING WIFI,ROG STRIX Z890-E GAMING WIFI,popular_current,false,false,,newegg
+motherboard,ASRock,Z890 Pro RS,Z890 Pro RS,popular_current,false,false,,newegg
+motherboard,MSI,MAG Z890 TOMAHAWK WIFI II,MAG Z890 TOMAHAWK WIFI II,longtail_current,false,true,revision ii near-identical to base sku,newegg
+motherboard,GIGABYTE,Z890 AORUS ELITE WIFI7 ICE,Z890 AORUS ELITE WIFI7 ICE,longtail_current,false,true,white ice variant,newegg
+motherboard,MSI,MPG Z890I EDGE TI WIFI White,MPG Z890I EDGE TI WIFI White,longtail_current,false,true,white itx variant,newegg
+motherboard,ASUS,Pro WS W890E-SAGE SE,Pro WS W890E-SAGE SE,longtail_current,false,true,workstation lga4710-2 eeb form factor,newegg
+motherboard,MSI,Z790 GAMING PLUS WIFI,Z790 GAMING PLUS WIFI,previous_gen,false,false,,newegg
+motherboard,GIGABYTE,B760M GAMING PLUS WIFI DDR4,B760M GAMING PLUS WIFI DDR4,previous_gen,false,true,ddr4 variant of ddr5 sku,newegg
+motherboard,ASUS,TUF Gaming B560M-PLUS WiFi,TUF Gaming B560M-PLUS WiFi,near_eol,false,false,lga1200 platform,newegg
+motherboard,ASUS,PRIME H610I-PLUS D4,PRIME H610I-PLUS D4,near_eol,false,false,,newegg
+memory,Corsair,Vengeance RGB 32GB 2x16GB DDR5-6000 C36,CMH32GX5M2E6000C36,popular_current,false,false,,newegg
+memory,Corsair,Vengeance 32GB 2x16GB DDR5-6000 C30,CMK32GX5M2B6000C30,popular_current,false,false,,newegg
+memory,G.SKILL,Trident Z5 RGB 32GB 2x16GB DDR5-6000,F5-6000J3636F16GX2-TZ,popular_current,false,false,,newegg
+memory,G.SKILL,Flare X5 EXPO 32GB 2x16GB DDR5-6000,F5-6000J3636F16GX2-FX5,popular_current,false,false,,newegg
+memory,Corsair,Vengeance RGB 32GB 2x16GB DDR5-6400 C36,CMH32GX5M2N6400C36,popular_current,false,false,,newegg
+memory,Patriot,Viper Venom 32GB 2x16GB DDR5-6000 C30,PVV532G600C30K,popular_current,false,false,,newegg
+memory,Corsair,Vengeance RGB 64GB 2x32GB DDR5-6000,CMH64GX5M2N6000Z40,popular_current,false,false,,newegg
+memory,Patriot,Viper Elite 5 32GB 2x16GB DDR5-6000 C30,VEB532G6030KW,popular_current,false,false,,newegg
+memory,Corsair,Vengeance RGB 16GB 2x8GB DDR5-6000,CMH16GX5M2N6000Z36,popular_current,false,false,,newegg
+memory,Patriot,Viper Venom RGB 32GB 2x16GB DDR5-6000 C36,PVVR532G600C36K,popular_current,false,false,,newegg
+memory,Corsair,Vengeance RGB 32GB 2x16GB DDR5-6000 C36 White,CMH32GX5M2E6000C36W,longtail_current,false,true,one char from black sku,newegg
+memory,V-COLOR,Manta XSky DDR5 32GB 6000 CL30 Black,,longtail_current,true,true,mpn truncated in listing title,newegg
+memory,V-COLOR,Manta XSky DDR5 32GB 6000 CL30 White,,longtail_current,true,true,shares visible mpn prefix with black,newegg
+memory,Team Group,16GB 2x8GB DDR5-6000 C38,FF3D516G6000HC38ADC01,longtail_current,false,false,,newegg
+memory,Team Group,16GB 2x8GB DDR5-6000 C38 alt sku,FLBD516G6000HC38ADC01,longtail_current,false,true,near-identical spec and mpn to ff3d5,newegg
+memory,Team Group,T-Force Vulcan ECO 32GB 2x16GB DDR5-6400,FLESD532G6400HC38JDC01,longtail_current,false,false,,newegg
+memory,G.SKILL,Ripjaws M5 Neo RGB 16GB DDR5-6000,F5-6000J3636F16GX1-RM5NRK,longtail_current,false,false,single module not a kit,newegg
+memory,Corsair,Vengeance RGB 32GB DDR5-6000 Custom Lab Cherry Blossom,,longtail_current,true,true,limited edition colourway mpn truncated,newegg
+memory,G.SKILL,Ripjaws V 32GB 2x16GB DDR4-3200 C16,F4-3200C16D-32GVK,previous_gen,false,false,,newegg
+memory,Corsair,Vengeance LPX 32GB 2x16GB DDR4-3200 C16,CMK32GX4M2E3200C16,previous_gen,false,false,,newegg
+memory,Team Group,T-Force Delta RGB 16GB 2x8GB DDR4-3200,TF3D416G3200HC16FDC01,previous_gen,false,false,,newegg
+memory,G.SKILL,Ripjaws V 32GB 2x16GB DDR4-3600 C18,F4-3600C18D-32GVK,previous_gen,false,false,,newegg
+memory,Crucial,Pro 32GB 2x16GB DDR4-3200,CP2K16G4DFRA32A,previous_gen,false,false,,newegg
+memory,Corsair,Vengeance 16GB 2x8GB DDR5-5200 C40,CMK16GX5M2B5200Z40,near_eol,false,false,ddr5-5200 speed bin winding down,newegg
+memory,Gigastone,GST Game Pro 32GB 2x16GB DDR4-3200,,near_eol,true,true,obscure brand model string not an mpn,newegg
+storage,Samsung,990 PRO 2TB M.2 2280 PCIe 4.0,,popular_current,true,false,mpn truncated in listing title,newegg
+storage,Samsung,9100 PRO 2TB M.2 2280 PCIe 5.0,,popular_current,true,false,mpn truncated in listing title,newegg
+storage,Western Digital,WD_BLACK SN850X 2TB NVMe,WDS200T2X0E,popular_current,false,false,,newegg
+storage,Western Digital,WD_BLACK SN850X 1TB NVMe,WDS100T2X0E,popular_current,false,false,,newegg
+storage,Western Digital,WD_BLACK SN7100 2TB NVMe,WDS200T4X0E,popular_current,false,false,,newegg
+storage,Crucial,P310 1TB M.2 2280 PCIe 4.0,CT1000P310SSD801,popular_current,false,true,duplicate listing under a second sku string,newegg
+storage,Samsung,990 EVO PLUS 4TB,MZ-V9S4T0B/AM,popular_current,false,false,,newegg
+storage,Kingston,NV3 1TB M.2 2280 PCIe 4.0,SNV3S/1000G,popular_current,false,false,,newegg
+storage,Team Group,T-FORCE G50 4TB M.2 2280 PCIe 4.0,TM8FFE004T0C129,popular_current,false,false,,newegg
+storage,Crucial,P510 1TB Gen5 NVMe with Heatsink,,popular_current,true,false,mpn truncated in listing title,newegg
+storage,HUADISK,1TB M.2 2280 NVMe Gen4,,longtail_current,true,true,obscure brand no mpn published,newegg
+storage,MSI,M461 2TB M.2 2280 PCIe 4.0,,longtail_current,true,true,no mpn in listing title,newegg
+storage,KingSpec,XG 7000 1TB M.2 2280 PCIe 4.0,,longtail_current,true,true,obscure brand no mpn in title,newegg
+storage,Patriot,P410 1TB M.2 2280 PCIe 4.0,P410P1TBM28H,longtail_current,false,false,,newegg
+storage,Patriot,Viper VP4300 Lite 2TB M.2 2280,VP4300L2TBM28H,longtail_current,false,false,,newegg
+storage,ADATA,Legend 860 500GB M.2 2280 PCIe 4.0,SLEG-860-500GCS,longtail_current,false,false,,newegg
+storage,ADATA,XPG SPECTRIX S65G 1TB RGB heatsink,,longtail_current,true,true,rgb heatsink variant mpn not in title,newegg
+storage,Samsung,990 PRO with Heatsink 1TB,,longtail_current,true,true,heatsink variant of base 990 pro sku,newegg
+storage,Team Group,T-FORCE VULCAN Z 1TB SATA 2.5in,T253TZ001T0C101,previous_gen,false,false,,newegg
+storage,Crucial,BX500 2TB SATA 2.5in,CT2000BX500SSD1,previous_gen,false,false,,newegg
+storage,Samsung,870 EVO 1TB SATA 2.5in,,previous_gen,true,false,mpn truncated in listing title,newegg
+storage,ADATA,LEGEND 710 2TB M.2 2280 PCIe 3.0,ALEG-710-2TCS,previous_gen,false,false,,newegg
+storage,Team Group,MP33 1TB M.2 2280 PCIe 3.0,TM8FP6001T0C101,previous_gen,false,false,,newegg
+storage,Patriot,P300 256GB M.2 2280 PCIe 3.0,P300P256GM28,near_eol,false,false,,newegg
+storage,PNY,CS900 1TB SATA 2.5in,SSD7CS900-1TB-RB,near_eol,false,false,,newegg
+psu,MSI,MPG A850GS PCIE5 850W 80+ Gold,MPG A850GS,popular_current,false,false,,newegg
+psu,Corsair,RM750e (2025) 750W ATX 3.1,,popular_current,true,true,year-revision sku same name as older rm750e,newegg
+psu,MSI,MAG A750GL PCIE5 750W 80+ Gold,MAG A750GL,popular_current,false,false,,newegg
+psu,Corsair,RMx Series RM850x 850W ATX 3.1,RM850x,popular_current,false,false,,newegg
+psu,Corsair,RMx Series RM1000x 1000W ATX 3.1,RM1000x,popular_current,false,false,,newegg
+psu,Montech,CENTURY II 850W 80+ Gold,CENTURY II 850W,popular_current,false,false,,newegg
+psu,ASRock,Steel Legend SL-850G 850W,SL-850G,popular_current,false,false,,newegg
+psu,Corsair,RMe Series RM850e 850W ATX 3.1,RM850e,popular_current,false,false,,newegg
+psu,Corsair,SF Series (2024) SF750 SFX,CP-9020284-NA,popular_current,false,false,,newegg
+psu,MSI,MAG A850GL PCIE5 850W 80+ Gold,MAG A850GL,popular_current,false,false,,newegg
+psu,Corsair,RM750e 750W ATX 3.1 non-2025,,longtail_current,true,true,same model name as 2025 revision,newegg
+psu,ASRock,Steel Legend SL-850GW 850W White,SL-850GW,longtail_current,false,true,white variant one char from sl-850g,newegg
+psu,MSI,MAG A750GLS PCIE5 750W,MAG A750GLS,longtail_current,false,true,one char from mag a750gl,newegg
+psu,ASRock,SL-1000GW 1000W White,SL-1000GW,longtail_current,false,true,white variant of sl-1000g,newegg
+psu,RAIDMAX,Cobra 650W 80+ Gold ATX 3.1,,longtail_current,true,true,obscure brand no mpn in title,newegg
+psu,be quiet!,Pure Power 13 M 1000W ATX 3.1,BP028US,longtail_current,false,false,,newegg
+psu,Rosewill,VSB 650W 80+ Bronze semi-modular,,longtail_current,true,false,no mpn in listing title,newegg
+psu,ASRock,Phantom Gaming PG-1600G 1600W,PG-1600G,longtail_current,false,false,unusual high wattage tier,newegg
+psu,Corsair,SF Series (2024) SF1000 SFX,CP-9020257-NA,previous_gen,false,false,,newegg
+psu,Corsair,SF Series (2024) SF850 SFX,CP-9020256-NA,previous_gen,false,false,,newegg
+psu,MSI,MAG A650BN 650W non-modular,MAG A650BN,previous_gen,false,false,,newegg
+psu,Rosewill,CMG5 1000W 80+ Gold full modular,CMG5 1000W,previous_gen,false,false,,newegg
+psu,MSI,MAG A550BN 550W non-modular,MAG A550BN,previous_gen,false,false,,newegg
+psu,Thermaltake,Smart Series 500W ATX12V V2.3,,near_eol,true,false,pre-atx3 spec still listed,newegg
+psu,Thermaltake,Smart Series 600W ATX12V V2.3,,near_eol,true,false,pre-atx3 spec still listed,newegg
+case,Phanteks,XT Pro Ultra Mid-Tower ATX,,popular_current,true,false,no mpn in listing title,newegg
+case,Montech,AIR 903 MAX E-ATX Mid Tower,,popular_current,true,false,no mpn in listing title,newegg
+case,Lian Li,LANCOOL 216RX ATX Mid Tower,,popular_current,true,false,mpn truncated in listing title,newegg
+case,Fractal Design,North ATX Mid Tower Charcoal Walnut,,popular_current,true,false,no mpn in listing title,newegg
+case,Phanteks,Eclipse G500A DRGB Mid-Tower,,popular_current,true,false,no mpn in listing title,newegg
+case,Montech,KING 95 PRO Dual-Chamber ATX,,popular_current,true,false,no mpn in listing title,newegg
+case,DIYPC,ARGB-N5-BK ATX Mid Tower,ARGB-N5-BK,popular_current,false,false,,newegg
+case,Lian Li,O11 Vision Black ATX Mid Tower,O11VX,popular_current,false,false,,newegg
+case,Lian Li,O11 Dynamic EVO RGB Black,O11DERGBX,popular_current,false,false,,newegg
+case,Phanteks,XT Pro Mid-Tower ATX,,popular_current,true,true,near-identical name to xt pro ultra,newegg
+case,Lian Li,LANCOOL 217 Genuine Walnut Wood,,longtail_current,true,true,wood edition variant no mpn,newegg
+case,Lian Li,A3-mATX Wood Edition,,longtail_current,true,true,wood variant of a3-matx-x,newegg
+case,Lian Li,A3-mATX Black SPCC,A3-mATX-X,longtail_current,false,true,shares rating pool with wood edition,newegg
+case,Zalman,CUBIX-G Micro-ATX,,longtail_current,true,false,no mpn in listing title,newegg
+case,Lian Li,VECTOR V100 MINI Micro Form Factor,,longtail_current,true,false,no mpn in listing title,newegg
+case,Phanteks,NV5S Showcase Mid-Tower ATX,,longtail_current,true,false,no mpn in listing title,newegg
+case,DIYPC,ARGB-N3-W White Dual Chamber,ARGB-N3-W,longtail_current,false,true,white variant of argb-n3-bk,newegg
+case,Montech,TG3 Panoramic ATX Mid-Tower,,longtail_current,true,false,no mpn in listing title,newegg
+case,Phanteks,Enthoo Pro TG Full Tower,PH-ES614PTG_BK,previous_gen,false,false,,newegg
+case,Phanteks,Enthoo Pro series Full Tower,PH-ES614PC_BK,previous_gen,false,true,mpn differs from tg model by three chars,newegg
+case,Fractal Design,Meshify 2 XL Black Full Tower,,previous_gen,true,false,no mpn in listing title,newegg
+case,DIYPC,DIY-S05-BK ATX Mid Tower,DIY-S05-BK,previous_gen,false,false,,newegg
+case,Montech,X3 Mesh ATX Mid-Tower,,previous_gen,true,false,no mpn in listing title,newegg
+case,Antec,NX200M Micro-ATX Mini Tower,,near_eol,true,false,no mpn in listing title,newegg
+case,Montech,AIR 100 ARGB Micro-ATX,,near_eol,true,false,no mpn in listing title,newegg
+cooler,Thermalright,Peerless Assassin 120 SE,PA120 SE,popular_current,false,false,,newegg
+cooler,Cooler Master,Hyper 212 Black,Hyper 212 Black,popular_current,false,false,,newegg
+cooler,Noctua,NH-D15,NH-D15,popular_current,false,false,,newegg
+cooler,be quiet!,Dark Rock Pro 5,,popular_current,true,false,bk code not shown in listing title,newegg
+cooler,Thermalright,Phantom Spirit 120 SE,PS120 SE,popular_current,false,false,,newegg
+cooler,Cooler Master,Hyper 212 Spectrum V3 ARGB,Hyper 212 Spectrum V3 ARGB,popular_current,false,false,,newegg
+cooler,be quiet!,Dark Rock Elite,,popular_current,true,false,bk code not shown in listing title,newegg
+cooler,Noctua,NH-U12S redux,NH-U12S redux,popular_current,false,false,,newegg
+cooler,Cooler Master,Hyper 620S Dual Tower,Hyper 620S,popular_current,false,false,,newegg
+cooler,be quiet!,DARK ROCK 5,,popular_current,true,false,bk code not shown in listing title,newegg
+cooler,Noctua,NH-D15 G2 chromax.black,NH-D15 G2 chromax.black,longtail_current,false,true,one of three g2 base variants,newegg
+cooler,Noctua,NH-D15 G2 LBC,NH-D15 G2 LBC,longtail_current,false,true,low base convexity variant,newegg
+cooler,Noctua,NH-D15 G2,NH-D15 G2,longtail_current,false,true,standard variant of three g2 skus,newegg
+cooler,Thermalright,Peerless Assassin 120 SE V2,PA120 SE V2,longtail_current,false,true,v2 revision of pa120 se,newegg
+cooler,be quiet!,Pure Rock Pro 3 Black,,longtail_current,true,true,colour variant of pure rock pro 3,newegg
+cooler,be quiet!,Pure Rock Pro 3 LX,,longtail_current,true,true,lx argb variant of pure rock pro 3,newegg
+cooler,TRYX,TURRIS 620 IPS Screen Dual Tower,,longtail_current,true,true,obscure brand no mpn in title,newegg
+cooler,SAMA,X30L Single-Tower ARGB,X30L,longtail_current,false,true,one char from sama x30,newegg
+cooler,Cooler Master,Hyper 212 PRO ARGB,Hyper 212 PRO ARGB,previous_gen,false,false,,newegg
+cooler,Noctua,NH-D15 chromax.black,NH-D15 chromax.black,previous_gen,false,false,,newegg
+cooler,Noctua,NH-U14S TR4-SP3,NH-U14S TR4-SP3,previous_gen,false,false,strx4 tr4 sp3 sockets,newegg
+cooler,Thermaltake,UX200 SE White ARGB,UX200 SE,previous_gen,false,false,,newegg
+cooler,JONSBO,CR1400 COLOR,CR1400,previous_gen,false,false,,newegg
+cooler,AMD,Wraith Stealth AM4 stock cooler,,near_eol,true,false,bundled stock cooler on eol am4,newegg
+cooler,Thermaltake,UX400 ARGB,UX400,near_eol,false,false,,newegg
