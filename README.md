@@ -17,6 +17,7 @@ Existing part pickers validate what you already chose; they don't help you choos
 | Document | What it covers |
 |---|---|
 | [`docs/PRD.md`](docs/PRD.md) | Full product requirements — 24 sections, MVP definition, architecture, risk register, full compatibility rule catalog |
+| [`docs/strategy.md`](docs/strategy.md) | *Non-binding.* Company direction — the compatibility graph as the asset, vertical expansion criteria, business model progression, moat and exit thesis |
 | [`AGENTS.md`](AGENTS.md) | **Binding engineering contract** — test commands, TDD, architectural invariants, conventions, verification |
 | [`docs/interfaces.md`](docs/interfaces.md) | Which plan and task owns each exported symbol |
 | [`docs/plans/index.md`](docs/plans/index.md) | Decomposition into 12 implementation plans, dependency graph, sequencing |
